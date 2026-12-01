@@ -1,0 +1,856 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ilustre Modelador 3D</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Mate+SC&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: herramienta de taller, sobria; la marca solo en acentos
+   IDEA: mesa de maqueta — tablero claro, rejilla, piezas blancas con aristas
+   PICTURE: el visor 3D ocupa toda la pantalla; la interfaz flota encima
+   COLOUR and TYPE: magenta Ilustre #aa165e como único acento; Mate SC en la marca, Inter en la interfaz
+   LAYOUT: barra de herramientas a la izquierda (abajo en móvil), propiedades a la derecha, medidas abajo */
+:root{color-scheme:light dark;--bg:light-dark(#eceae6,#1b1a1c);--panel:light-dark(#ffffffee,#28262aee);--ink:light-dark(#1d1b1e,#efeaf0);--mute:light-dark(#6d6870,#a49ea6);--line:light-dark(#d9d5d8,#3d3a3f);--mag:#aa165e;--magsoft:light-dark(#f6e3ec,#4a1f33)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;overflow:hidden}
+body{background:var(--bg);color:var(--ink);font:14px/1.4 Inter,system-ui,sans-serif;-webkit-tap-highlight-color:transparent}
+#vp{position:fixed;inset:0;touch-action:none}
+#vp canvas{display:block;width:100%;height:100%}
+.top{position:fixed;top:10px;left:10px;right:10px;display:flex;gap:8px;align-items:center;pointer-events:none;flex-wrap:wrap}
+.top>*{pointer-events:auto}
+.brand{display:flex;align-items:center;gap:8px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:6px 12px;backdrop-filter:blur(8px)}
+.brand b{font:20px 'Mate SC',serif;color:var(--mag);letter-spacing:.02em}
+.brand span{color:var(--mute);font-size:13px}
+.grp{display:flex;gap:4px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:4px;backdrop-filter:blur(8px)}
+button,select,input{font:inherit;color:inherit}
+.btn{border:0;background:transparent;border-radius:8px;min-height:36px;padding:0 10px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.btn:hover{background:var(--magsoft)}
+.btn:focus-visible,.tool:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--mag);outline-offset:1px}
+.btn[disabled]{opacity:.4;cursor:default;background:transparent}
+.btn svg,.tool svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.tools{position:fixed;left:10px;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:4px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:6px;backdrop-filter:blur(8px)}
+.tool{width:46px;height:46px;border:0;border-radius:10px;background:transparent;cursor:pointer;display:grid;place-items:center;position:relative}
+.tool:hover{background:var(--magsoft)}
+.tool.on{background:var(--mag);color:#fff}
+.tool .k{position:absolute;right:4px;bottom:2px;font-size:10px;opacity:.6}
+.sep{height:1px;background:var(--line);margin:4px 2px}
+.side{position:fixed;right:10px;top:64px;width:250px;max-height:calc(100% - 150px);overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px;backdrop-filter:blur(8px)}
+.side h3{margin:0 0 8px;font-size:13px;font-weight:600}
+.side .empty{color:var(--mute);font-size:13px}
+.row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-bottom:8px}
+.row.two{grid-template-columns:repeat(2,minmax(0,1fr))}
+.f label{display:block;font-size:11px;color:var(--mute);margin-bottom:2px}
+.f input{width:100%;height:32px;border:1px solid var(--line);border-radius:7px;background:transparent;padding:0 6px;font-size:16px;font-variant-numeric:tabular-nums}
+.f.full input{font-size:15px}
+.sw{display:flex;gap:6px;flex-wrap:wrap;margin:4px 0 10px}
+.sw button{width:26px;height:26px;border-radius:50%;border:2px solid var(--line);cursor:pointer;padding:0}
+.sw button.on{border-color:var(--mag);box-shadow:0 0 0 2px var(--panel) inset}
+.ops{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;margin-top:4px}
+.ops .btn{justify-content:center;border:1px solid var(--line);padding:0 4px;font-size:13px}
+.hint{font-size:12px;color:var(--mute);margin:6px 0 0}
+.list{margin-top:12px;border-top:1px solid var(--line);padding-top:10px}
+.list div{padding:5px 8px;border-radius:6px;cursor:pointer;display:flex;justify-content:space-between;gap:8px;font-size:13px}
+.list div:hover{background:var(--magsoft)}
+.list div.on{background:var(--magsoft);color:var(--mag);font-weight:600}
+.list small{color:var(--mute);font-variant-numeric:tabular-nums}
+.bar{position:fixed;left:50%;transform:translateX(-50%);bottom:10px;display:flex;gap:8px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:6px 10px;backdrop-filter:blur(8px);max-width:calc(100% - 20px)}
+.bar .msg{color:var(--mute);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bar input{width:120px;height:32px;border:1px solid var(--line);border-radius:7px;background:transparent;padding:0 8px;font-size:16px;font-variant-numeric:tabular-nums}
+.bar select{height:32px;border:1px solid var(--line);border-radius:7px;background:var(--panel);padding:0 4px;font-size:14px}
+.bar .lab{font-size:12px;color:var(--mute)}
+.toast{position:fixed;left:50%;top:70px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:8px 14px;border-radius:10px;font-size:13px;opacity:0;transition:opacity .2s;pointer-events:none;max-width:90%}
+.toast.show{opacity:1}
+.load{position:fixed;inset:0;display:grid;place-items:center;background:var(--bg);z-index:9;text-align:center}
+.load b{font:34px 'Mate SC',serif;color:var(--mag)}
+.load p{color:var(--mute)}
+#fileIn{display:none}
+@media (max-width:760px){
+ .tools{top:auto;bottom:62px;left:50%;transform:translateX(-50%);flex-direction:row;max-width:calc(100% - 20px);overflow-x:auto}
+ .sep{width:1px;height:auto;margin:2px 4px}
+ .side{top:auto;bottom:124px;right:10px;left:10px;width:auto;max-height:34%}
+ .side.collapsed{display:none}
+ .brand span{display:none}
+ .bar .msg{display:none}
+}
+@media (prefers-reduced-motion:reduce){.toast{transition:none}}
+</style>
+</head>
+<body>
+<div class="load" id="load"><div><b>Ilustre · Modelador 3D</b><p id="loadMsg">Cargando el motor 3D…</p></div></div>
+<div id="vp"></div>
+
+<div class="top">
+  <div class="brand"><b>Ilustre</b><span>Modelador 3D · fase 2</span></div>
+  <div class="grp">
+    <button class="btn" id="bUndo" title="Deshacer (Ctrl+Z)"><svg viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg></button>
+    <button class="btn" id="bRedo" title="Rehacer (Ctrl+Y)"><svg viewBox="0 0 24 24"><path d="m15 14 5-5-5-5"/><path d="M20 9H10a6 6 0 0 0 0 12h3"/></svg></button>
+  </div>
+  <div class="grp">
+    <button class="btn" id="bFit" title="Encuadrar (F)">Encuadrar</button>
+    <button class="btn" id="bTop" title="Vista en planta">Planta</button>
+    <button class="btn" id="bPersp" title="Vista en perspectiva">3D</button>
+  </div>
+  <div class="grp"><button class="btn" id="bVR" title="Entrar en realidad virtual"><svg viewBox="0 0 24 24"><path d="M3 8h18v8h-6l-2-3h-2l-2 3H3z"/></svg>Entrar en VR</button></div>
+  <div class="grp">
+    <button class="btn" id="bNew">Nuevo</button>
+    <button class="btn" id="bOpen">Abrir</button>
+    <button class="btn" id="bSave">Guardar</button>
+    <button class="btn" id="bGlb" title="Exportar GLB (en .zip)">Exportar GLB</button>
+    <button class="btn" id="bPanel" title="Mostrar u ocultar propiedades">Panel</button>
+  </div>
+</div>
+
+<div class="tools" id="tools">
+  <button class="tool on" data-t="select" title="Seleccionar y mover (V)"><svg viewBox="0 0 24 24"><path d="M5 3l14 8-6 1.5L10 19z"/></svg><span class="k">V</span></button>
+  <button class="tool" data-t="box" title="Caja (B)"><svg viewBox="0 0 24 24"><path d="M12 3 20 7.5v9L12 21 4 16.5v-9z"/><path d="M4 7.5 12 12l8-4.5M12 12v9"/></svg><span class="k">B</span></button>
+  <button class="tool" data-t="cyl" title="Cilindro (C)"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v12c0 1.7 3.1 3 7 3s7-1.3 7-3V6"/></svg><span class="k">C</span></button>
+  <button class="tool" data-t="push" title="Empujar / jalar caras (P)"><svg viewBox="0 0 24 24"><path d="M4 14h12v6H4z"/><path d="M10 11V3M7 6l3-3 3 3"/></svg><span class="k">P</span></button>
+  <div class="sep"></div>
+  <button class="tool" data-a="dup" title="Duplicar (Ctrl+D)"><svg viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/></svg></button>
+  <button class="tool" data-a="rot" title="Girar 90° (R)"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v5h-5"/></svg></button>
+  <button class="tool" data-a="del" title="Borrar (Supr)"><svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg></button>
+</div>
+
+<aside class="side" id="side"></aside>
+
+<div class="bar">
+  <span class="msg" id="msg">Selecciona una herramienta</span>
+  <span class="lab">Medida</span>
+  <input id="vcb" inputmode="decimal" placeholder="—" title="Escribe una medida en metros y presiona Enter (p. ej. 4x3 o 2.5)">
+  <span class="lab">Rejilla</span>
+  <select id="snap" title="Paso de la rejilla">
+    <option value="0">libre</option><option value="0.01">1 cm</option><option value="0.05">5 cm</option>
+    <option value="0.1" selected>10 cm</option><option value="0.25">25 cm</option><option value="0.5">50 cm</option><option value="1">1 m</option>
+  </select>
+</div>
+<div class="toast" id="toast"></div>
+<input type="file" id="fileIn" accept=".json,application/json">
+
+<script type="importmap">
+{"imports":{
+ "three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+ "three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/",
+ "three-mesh-bvh":"https://cdn.jsdelivr.net/npm/three-mesh-bvh@0.7.8/src/index.js",
+ "three-bvh-csg":"https://cdn.jsdelivr.net/npm/three-bvh-csg@0.0.16/src/index.js",
+ "fflate":"https://cdn.jsdelivr.net/npm/fflate@0.8.2/esm/browser.js"
+}}
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
+import { Brush, Evaluator, ADDITION, SUBTRACTION, INTERSECTION } from 'three-bvh-csg';
+import { zipSync } from 'fflate';
+
+const $ = id => document.getElementById(id);
+const COLORS = ['#f4f2ef','#d8d2c8','#b9a58c','#8c9aa3','#7d8c6a','#c9a227','#aa165e','#3b3a3f'];
+const STORE = 'ilustre-modelador-v1';
+
+/* ---------- estado ---------- */
+let doc = { v: 1, objs: [] };          // documento: lista plana de objetos (listo para Yjs en fase 3)
+let sel = [];                           // ids seleccionados, en orden
+let undoS = [], redoS = [];
+let nextId = 1;
+const meshes = new Map();               // id -> THREE.Group
+
+function snapshot(){ return JSON.stringify(doc); }
+function commit(before){ undoS.push(before); if (undoS.length > 80) undoS.shift(); redoS = []; save(); refreshUI(); }
+function undo(){ if (!undoS.length) return; redoS.push(snapshot()); doc = JSON.parse(undoS.pop()); afterLoad(); }
+function redo(){ if (!redoS.length) return; undoS.push(snapshot()); doc = JSON.parse(redoS.pop()); afterLoad(); }
+function afterLoad(){ sel = sel.filter(id => find(id)); rebuildAll(); save(); refreshUI(); }
+function save(){ try { localStorage.setItem(STORE, snapshot()); } catch(e){} }
+function find(id){ return doc.objs.find(o => o.id === id); }
+function newId(){ let n = nextId; while (doc.objs.some(o => o.id === 'o'+n)) n++; nextId = n+1; return 'o'+n; }
+const r4 = v => Math.round(v*1e4)/1e4;
+const fmt = v => (Math.round(v*1000)/1000).toLocaleString('es-MX',{maximumFractionDigits:3});
+
+/* ---------- escena ---------- */
+const vp = $('vp');
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+vp.appendChild(renderer.domElement);
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(45, 1, 0.05, 2000);
+camera.position.set(12, 9, 14);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.target.set(0, 0.5, 0);
+controls.enableDamping = true;
+controls.mouseButtons = { LEFT: THREE.MOUSE.ROTATE, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.PAN };
+
+const world = new THREE.Group(); scene.add(world);   // todo el modelo vive aquí (en VR se escala como maqueta)
+const rig = new THREE.Group(); rig.add(camera); scene.add(rig);   // la "persona" en VR
+scene.add(new THREE.HemisphereLight(0xffffff, 0xb8b2aa, 1.6));
+const sun = new THREE.DirectionalLight(0xffffff, 1.6);
+sun.position.set(14, 24, 10);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, { left:-30, right:30, top:30, bottom:-30, near:1, far:80 });
+scene.add(sun);
+
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), new THREE.ShadowMaterial({ opacity: 0.18 }));
+ground.rotation.x = -Math.PI/2; ground.receiveShadow = true; world.add(ground);
+let grid;
+function themeColors(){
+  const t = document.documentElement.dataset.theme;
+  const dark = t === 'dark' || (!t && matchMedia('(prefers-color-scheme: dark)').matches);
+  scene.background = new THREE.Color(dark ? 0x1b1a1c : 0xeceae6);
+  if (grid) world.remove(grid);
+  grid = new THREE.GridHelper(100, 100, dark ? 0x5a5560 : 0xa8a2a0, dark ? 0x333036 : 0xd2cdc9);
+  grid.position.y = 0.001; world.add(grid);
+}
+themeColors();
+new MutationObserver(themeColors).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', themeColors);
+
+// ejes de referencia
+const axes = new THREE.Group();
+[[0xc0392b,[1,0,0]],[0x2e7d32,[0,0,-1]]].forEach(([c,d]) => {
+  const g = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3(...d).multiplyScalar(50)]);
+  axes.add(new THREE.Line(g, new THREE.LineBasicMaterial({ color: c })));
+});
+axes.position.y = 0.002; world.add(axes);
+
+function resize(){ const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w/h; camera.updateProjectionMatrix(); }
+addEventListener('resize', resize); resize();
+
+/* ---------- geometría de objetos ---------- */
+const edgeMat = new THREE.LineBasicMaterial({ color: 0x2a272c });
+const selEdgeMat = new THREE.LineBasicMaterial({ color: 0xaa165e });
+function geomFor(o){
+  let g;
+  if (o.kind === 'box'){ g = new THREE.BoxGeometry(o.w, o.h, o.d); g.translate(0, o.h/2, 0); }
+  else if (o.kind === 'cyl'){ g = new THREE.CylinderGeometry(o.r, o.r, o.h, 48); g.translate(0, o.h/2, 0); }
+  else { g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(o.p, 3)); g.computeVertexNormals(); }
+  return g;
+}
+function buildObj(o){
+  const old = meshes.get(o.id);
+  if (old){ world.remove(old); old.traverse(c => c.geometry && c.geometry.dispose()); }
+  const grp = new THREE.Group();
+  const g = geomFor(o);
+  const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: o.color, roughness: 0.85, metalness: 0, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }));
+  m.castShadow = m.receiveShadow = true; m.userData.id = o.id;
+  const e = new THREE.LineSegments(o.kind === 'mesh' ? featureEdges(g) : new THREE.EdgesGeometry(g, 25), sel.includes(o.id) ? selEdgeMat : edgeMat);
+  grp.add(m, e);
+  grp.position.set(o.x, o.y, o.z); grp.rotation.y = o.ry || 0;
+  grp.userData.id = o.id;
+  world.add(grp); meshes.set(o.id, grp);
+}
+function rebuildAll(){
+  for (const [id, g] of meshes){ if (!find(id)){ world.remove(g); meshes.delete(id); } }
+  doc.objs.forEach(buildObj);
+}
+const hover = new Set();
+function markSel(){ for (const [id, g] of meshes) g.children[1].material = sel.includes(id) || hover.has(id) ? selEdgeMat : edgeMat; }
+// aristas de sólidos booleanos: solo pliegues reales, sin las líneas internas de la triangulación
+function featureEdges(g){
+  const P = g.getAttribute('position').array, nT = P.length/9, cos = Math.cos(25*Math.PI/180);
+  const N = [], key = (i) => `${Math.round(P[i]*1e3)},${Math.round(P[i+1]*1e3)},${Math.round(P[i+2]*1e3)}`;
+  const V = i => new THREE.Vector3(P[i], P[i+1], P[i+2]);
+  for (let t = 0; t < nT; t++){ const a = V(t*9), b = V(t*9+3), c = V(t*9+6); N.push(b.clone().sub(a).cross(c.clone().sub(a)).normalize()); }
+  const map = new Map();
+  for (let t = 0; t < nT; t++) for (let k = 0; k < 3; k++){
+    const i = t*9+k*3, j = t*9+((k+1)%3)*3, ka = key(i), kb = key(j); if (ka === kb) continue;
+    const id = ka < kb ? ka+'|'+kb : kb+'|'+ka; if (!map.has(id)) map.set(id, { i, j, t: [] }); map.get(id).t.push(t);
+  }
+  const out = [], seg = new THREE.Line3(), q = new THREE.Vector3();
+  for (const e of map.values()){
+    let draw = false;
+    if (e.t.length >= 2) draw = N[e.t[0]].dot(N[e.t[1]]) < cos;
+    else {
+      const m = V(e.i).add(V(e.j)).multiplyScalar(0.5), n0 = N[e.t[0]];
+      for (let t = 0; t < nT && !draw; t++){
+        if (N[t].dot(n0) >= cos) continue;
+        for (let k = 0; k < 3; k++){ seg.set(V(t*9+k*3), V(t*9+((k+1)%3)*3)); seg.closestPointToPoint(m, true, q); if (q.distanceTo(m) < 1e-3){ draw = true; break; } }
+      }
+    }
+    if (draw) out.push(P[e.i], P[e.i+1], P[e.i+2], P[e.j], P[e.j+1], P[e.j+2]);
+  }
+  const eg = new THREE.BufferGeometry(); eg.setAttribute('position', new THREE.Float32BufferAttribute(out, 3)); return eg;
+}
+
+/* ---------- utilidades de puntero ---------- */
+const ray = new THREE.Raycaster();
+const ndc = new THREE.Vector2();
+function setRay(ev){ const r = renderer.domElement.getBoundingClientRect(); ndc.set((ev.clientX-r.left)/r.width*2-1, -(ev.clientY-r.top)/r.height*2+1); ray.setFromCamera(ndc, camera); }
+const step = () => +$('snap').value;
+const sn = v => { const s = step(); return s ? Math.round(v/s)*s : v; };
+function groundPt(y = 0){ const p = new THREE.Vector3(); return ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0,1,0), -y), p) ? p : null; }
+function pickObj(){ const hits = ray.intersectObjects([...meshes.values()].map(g => g.children[0]), false); return hits[0] || null; }
+// distancia a lo largo de una línea (origen p0, dirección n) del punto más cercano al rayo del puntero
+function alongLine(p0, n){
+  const d = ray.ray.direction, w0 = p0.clone().sub(ray.ray.origin);
+  const a = n.dot(n), b = n.dot(d), c = d.dot(d), dd = n.dot(w0), e = d.dot(w0);
+  const den = a*c - b*b; if (Math.abs(den) < 1e-8) return null;
+  return (b*e - c*dd) / den;
+}
+
+/* ---------- vistas previas ---------- */
+const ghostMat = new THREE.MeshStandardMaterial({ color: 0xaa165e, transparent: true, opacity: 0.25, depthWrite: false });
+const ghost = new THREE.Mesh(new THREE.BufferGeometry(), ghostMat); ghost.visible = false; scene.add(ghost);
+const ghostEdge = new THREE.LineSegments(new THREE.BufferGeometry(), selEdgeMat); ghost.add(ghostEdge);
+function setGhost(g){ ghost.geometry.dispose(); ghost.geometry = g; ghostEdge.geometry.dispose(); ghostEdge.geometry = new THREE.EdgesGeometry(g); ghost.visible = true; }
+const cursor = new THREE.Mesh(new THREE.RingGeometry(0.06, 0.1, 24), new THREE.MeshBasicMaterial({ color: 0xaa165e, depthTest: false }));
+cursor.rotation.x = -Math.PI/2; cursor.renderOrder = 9; cursor.visible = false; scene.add(cursor);
+const faceHi = new THREE.Mesh(new THREE.PlaneGeometry(1,1), new THREE.MeshBasicMaterial({ color: 0xaa165e, transparent: true, opacity: 0.35, side: THREE.DoubleSide, depthWrite: false }));
+faceHi.visible = false; scene.add(faceHi);
+
+/* ---------- herramientas ---------- */
+let tool = 'select';
+let st = null;   // estado del gesto en curso
+const HELP = {
+  select: 'Clic para seleccionar · Mayús+clic suma · arrastra para mover · fondo vacío: girar vista',
+  box: 'Clic en el piso: primera esquina',
+  cyl: 'Clic en el piso: centro del cilindro',
+  push: 'Pasa sobre una cara de una caja o cilindro y haz clic'
+};
+function setTool(t){
+  cancel(); tool = t;
+  document.querySelectorAll('.tool[data-t]').forEach(b => b.classList.toggle('on', b.dataset.t === t));
+  msg(HELP[t]); controls.enabled = true;
+}
+function msg(t){ $('msg').textContent = t; }
+function cancel(){ st = null; ghost.visible = false; faceHi.visible = false; cursor.visible = false; $('vcb').value = ''; controls.enabled = true; }
+function toast(t){ const el = $('toast'); el.textContent = t; el.classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove('show'), 2400); }
+
+function boxFrom(a, b, h){ // a,b esquinas en el piso
+  const w = Math.abs(b.x-a.x), d = Math.abs(b.z-a.z);
+  return { kind:'box', w, h, d, x:(a.x+b.x)/2, y:a.y, z:(a.z+b.z)/2, ry:0 };
+}
+function previewBox(spec){
+  const g = new THREE.BoxGeometry(Math.max(spec.w,0.001), Math.max(spec.h,0.001), Math.max(spec.d,0.001)); g.translate(spec.x, spec.y+Math.max(spec.h,0.001)/2, spec.z); setGhost(g);
+}
+function previewCyl(c, r, h){
+  const g = new THREE.CylinderGeometry(Math.max(r,0.001), Math.max(r,0.001), Math.max(h,0.001), 48); g.translate(c.x, c.y+Math.max(h,0.001)/2, c.z); setGhost(g);
+}
+function addObj(spec){
+  const before = snapshot();
+  const o = Object.assign({ id: newId(), name: '', color: COLORS[0], ry: 0 }, spec);
+  o.name = o.name || (o.kind === 'box' ? 'Caja ' : o.kind === 'cyl' ? 'Cilindro ' : 'Sólido ') + o.id.slice(1);
+  ['x','y','z','w','h','d','r'].forEach(k => { if (k in o) o[k] = r4(o[k]); });
+  doc.objs.push(o); buildObj(o); sel = [o.id]; markSel(); commit(before);
+  return o;
+}
+
+let downAt = null;
+renderer.domElement.addEventListener('pointerdown', ev => {
+  if (ev.button !== 0) return;
+  setRay(ev); downAt = { x: ev.clientX, y: ev.clientY };
+  if (tool === 'select'){
+    const hit = pickObj();
+    if (hit){
+      const id = hit.object.userData.id;
+      if (ev.shiftKey){ sel = sel.includes(id) ? sel.filter(s => s !== id) : [...sel, id]; markSel(); refreshUI(); return; }
+      if (!sel.includes(id)){ sel = [id]; markSel(); refreshUI(); }
+      const o = find(id), p = groundPt(o.y);
+      if (p){ st = { mode:'move', before: snapshot(), start: p, orig: sel.map(s => { const q = find(s); return [s, q.x, q.z]; }), moved:false }; controls.enabled = false; renderer.domElement.setPointerCapture(ev.pointerId); }
+    }
+    return;
+  }
+  if (tool === 'push' && st && st.mode === 'pushHover'){
+    st.mode = 'pushDrag'; st.t0 = alongLine(st.center, st.n) || 0; controls.enabled = false; renderer.domElement.setPointerCapture(ev.pointerId);
+  }
+});
+
+renderer.domElement.addEventListener('pointermove', onMove);
+function onMove(ev){
+  setRay(ev);
+  if (tool === 'select'){
+    if (st && st.mode === 'move'){
+      const p = groundPt(find(st.orig[0][0]).y); if (!p) return;
+      const dx = sn(p.x - st.start.x), dz = sn(p.z - st.start.z);
+      st.moved = st.moved || dx || dz;
+      st.orig.forEach(([id, x, z]) => { const o = find(id); o.x = r4(x+dx); o.z = r4(z+dz); meshes.get(id).position.set(o.x, o.y, o.z); });
+      msg(`Moviendo Δx ${fmt(dx)} m · Δz ${fmt(dz)} m`);
+    }
+    return;
+  }
+  if (tool === 'box' || tool === 'cyl'){
+    if (!st || st.stage === 1 || st.stage === 2){
+      const p = groundPt(); if (!p) return;
+      p.x = sn(p.x); p.z = sn(p.z);
+      cursor.position.set(p.x, 0.003, p.z); cursor.visible = true;
+      if (st && st.stage === 2){
+        if (tool === 'box'){ const s = boxFrom(st.a, p, 0); st.spec = s; st.b = p; previewBox(s); msg(`Base ${fmt(s.w)} × ${fmt(s.d)} m · clic para fijar · o escribe 4x3`); }
+        else { const r = sn(Math.hypot(p.x-st.a.x, p.z-st.a.z)); st.r = r; previewCyl(st.a, r, 0); msg(`Radio ${fmt(r)} m · clic para fijar · o escribe el radio`); }
+      }
+    }
+    if (st && st.stage === 3){
+      cursor.visible = false;
+      const base = tool === 'box' ? new THREE.Vector3(st.b.x, 0, st.b.z) : new THREE.Vector3(st.a.x + st.r, 0, st.a.z);
+      const t = alongLine(base, new THREE.Vector3(0,1,0)); if (t === null) return;
+      const h = Math.max(sn(t), step() || 0.01); st.h = h;
+      if (tool === 'box'){ st.spec.h = h; previewBox(st.spec); } else previewCyl(st.a, st.r, h);
+      msg(`Altura ${fmt(h)} m · clic para crear · o escribe la altura`);
+    }
+    return;
+  }
+  if (tool === 'push'){
+    if (st && st.mode === 'pushDrag'){
+      const t = alongLine(st.center, st.n); if (t === null) return;
+      pushTo(sn(t - st.t0)); return;
+    }
+    const hit = pickObj();
+    const o = hit && find(hit.object.userData.id);
+    if (!o || o.kind === 'mesh'){ faceHi.visible = false; st = null; msg(o ? 'Este sólido viene de una operación booleana: empujar caras aún no aplica' : HELP.push); return; }
+    const ln = hit.face.normal.clone(); const ax = Math.abs(ln.x) > 0.9 ? 'x' : Math.abs(ln.y) > 0.9 ? 'y' : Math.abs(ln.z) > 0.9 ? 'z' : null;
+    if (!ax || (o.kind === 'cyl' && ax !== 'y')){ faceHi.visible = false; st = null; msg('En cilindros solo se empujan la tapa y la base'); return; }
+    const sign = Math.sign(ln[ax]);
+    const grp = meshes.get(o.id);
+    const lnr = new THREE.Vector3(); lnr[ax] = sign;
+    const n = lnr.clone().applyAxisAngle(new THREE.Vector3(0,1,0), o.ry || 0);
+    const lc = new THREE.Vector3(0, o.h/2, 0); lc[ax] += sign * (ax === 'y' ? o.h/2 : ax === 'x' ? o.w/2 : o.d/2);
+    const center = grp.localToWorld(lc.clone());
+    st = { mode:'pushHover', id: o.id, ax, sign, n, center, before: snapshot(), orig: { ...o } };
+    // resaltar la cara
+    const sz = ax === 'x' ? [o.d, o.h] : ax === 'z' ? [o.w, o.h] : o.kind === 'cyl' ? [o.r*2, o.r*2] : [o.w, o.d];
+    faceHi.scale.set(sz[0], sz[1], 1); faceHi.position.copy(center).addScaledVector(n, 0.004);
+    faceHi.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1), n); faceHi.visible = true;
+    msg('Clic y arrastra para empujar o jalar · o escribe la distancia');
+  }
+}
+
+function pushTo(dist){
+  const o = find(st.id), q = st.orig;
+  const key = st.ax === 'x' ? 'w' : st.ax === 'z' ? 'd' : 'h';
+  const min = step() || 0.01;
+  let nv = q[key] + dist; if (nv < min) { nv = min; dist = min - q[key]; }
+  o[key] = r4(nv);
+  if (st.ax === 'y'){ if (st.sign < 0){ o.y = r4(q.y - dist); } }
+  else { const off = st.n.clone().multiplyScalar(dist/2); o.x = r4(q.x + off.x); o.z = r4(q.z + off.z); }
+  if (o.kind === 'cyl' && key !== 'h'){ return; }
+  buildObj(o); markSel(); st.dist = dist;
+  faceHi.visible = false;
+  msg(`Distancia ${fmt(dist)} m · ${key === 'h' ? 'altura' : key === 'w' ? 'ancho' : 'fondo'} ${fmt(nv)} m`);
+}
+
+renderer.domElement.addEventListener('pointerup', ev => {
+  if (ev.button !== 0) return;
+  setRay(ev);
+  const click = downAt && Math.hypot(ev.clientX-downAt.x, ev.clientY-downAt.y) < 6;
+  if (tool === 'select'){
+    if (st && st.mode === 'move'){ if (st.moved) commit(st.before); st = null; controls.enabled = true; msg(HELP.select); return; }
+    if (click && !pickObj()){ sel = []; markSel(); refreshUI(); }
+    return;
+  }
+  if (tool === 'push' && st && st.mode === 'pushDrag'){
+    if (st.dist) { sel = [st.id]; markSel(); commit(st.before); }
+    st = null; controls.enabled = true; msg(HELP.push); return;
+  }
+  if ((tool === 'box' || tool === 'cyl') && click){ onMove(ev); stageClick(); }
+});
+
+function stageClick(){
+  if (!st){
+    const p = groundPt(); if (!p) return;
+    p.x = sn(p.x); p.z = sn(p.z);
+    st = { stage: 2, a: p };
+    msg(tool === 'box' ? 'Mueve y haz clic en la esquina opuesta · o escribe 4x3' : 'Mueve y haz clic para el radio · o escribe el radio');
+    return;
+  }
+  if (st.stage === 2){
+    if (tool === 'box' && (!st.spec || st.spec.w < 1e-3 || st.spec.d < 1e-3)) return;
+    if (tool === 'cyl' && !(st.r > 1e-3)) return;
+    st.stage = 3; msg('Sube el puntero para la altura · o escríbela'); return;
+  }
+  if (st.stage === 3) finishShape();
+}
+function finishShape(){
+  if (tool === 'box') addObj({ ...st.spec, h: st.h });
+  else addObj({ kind:'cyl', r: st.r, h: st.h, x: st.a.x, y: 0, z: st.a.z });
+  ghost.visible = false; st = null;
+  msg(tool === 'box' ? 'Caja creada · clic para empezar otra' : 'Cilindro creado · clic para empezar otro');
+}
+
+/* ---------- caja de medidas (VCB) ---------- */
+function nums(s){ return s.trim().split(/\s*[x×;*]\s*|\s+/).filter(Boolean).map(v => parseFloat(v.replace(',', '.'))).filter(v => isFinite(v)); }
+$('vcb').addEventListener('keydown', ev => {
+  if (ev.key !== 'Enter') return;
+  ev.preventDefault();
+  const n = nums(ev.target.value); ev.target.value = '';
+  if (!n.length) return;
+  if ((tool === 'box' || tool === 'cyl') && st){
+    if (st.stage === 2){
+      if (tool === 'box'){
+        const w = Math.abs(n[0]), d = Math.abs(n[1] ?? n[0]);
+        const sx = st.b ? Math.sign(st.b.x - st.a.x) || 1 : 1, sz = st.b ? Math.sign(st.b.z - st.a.z) || 1 : 1;
+        st.b = new THREE.Vector3(st.a.x + sx*w, 0, st.a.z + sz*d); st.spec = boxFrom(st.a, st.b, 0);
+      } else st.r = Math.abs(n[0]);
+      st.stage = 3; msg('Sube el puntero para la altura · o escríbela'); return;
+    }
+    if (st.stage === 3){ st.h = Math.abs(n[0]); if (tool === 'box') st.spec.h = st.h; finishShape(); return; }
+  }
+  if (tool === 'push' && st && (st.mode === 'pushHover' || st.mode === 'pushDrag')){
+    pushTo(n[0]); sel = [st.id]; markSel(); commit(st.before); st = null; controls.enabled = true; msg(HELP.push); return;
+  }
+  if (tool === 'select' && sel.length === 1){
+    const o = find(sel[0]), before = snapshot();
+    if (o.kind === 'box' && n.length >= 2){ o.w = r4(n[0]); o.d = r4(n[1]); if (n[2]) o.h = r4(n[2]); }
+    else if (o.kind === 'box' || o.kind === 'cyl'){ o.h = r4(n[0]); }
+    else return;
+    buildObj(o); markSel(); commit(before); return;
+  }
+  toast('Primero empieza una figura o selecciona un objeto');
+});
+
+/* ---------- booleanos ---------- */
+const evaluator = new Evaluator();
+evaluator.attributes = ['position', 'normal'];
+evaluator.useGroups = false;
+function brushOf(o){
+  const g = geomFor(o);
+  if (o.kind !== 'mesh') { const ng = g.toNonIndexed(); g.dispose(); ng.deleteAttribute('uv'); return finishBrush(ng, o); }
+  return finishBrush(g, o);
+}
+function finishBrush(g, o){
+  const b = new Brush(g); b.position.set(o.x, o.y, o.z); b.rotation.y = o.ry || 0; b.updateMatrixWorld(); return b;
+}
+function boolOp(kind){
+  if (sel.length !== 2){ toast('Selecciona dos objetos: primero el que se conserva (Mayús+clic para el segundo)'); return; }
+  const A = find(sel[0]), B = find(sel[1]);
+  let res;
+  try {
+    const op = kind === 'union' ? ADDITION : kind === 'diff' ? SUBTRACTION : INTERSECTION;
+    res = evaluator.evaluate(brushOf(A), brushOf(B), op);
+  } catch(e){ toast('La operación falló con estas piezas'); console.error(e); return; }
+  const g = res.geometry.index ? res.geometry.toNonIndexed() : res.geometry;
+  const pos = g.getAttribute('position');
+  if (!pos || pos.count < 3){ toast('El resultado quedó vacío: las piezas no se tocan'); return; }
+  g.computeBoundingBox();
+  const bb = g.boundingBox, c = new THREE.Vector3((bb.min.x+bb.max.x)/2, bb.min.y, (bb.min.z+bb.max.z)/2);
+  const p = new Array(pos.count*3);
+  for (let i = 0; i < pos.count; i++){ p[i*3] = r4(pos.getX(i)-c.x); p[i*3+1] = r4(pos.getY(i)-c.y); p[i*3+2] = r4(pos.getZ(i)-c.z); }
+  const before = snapshot();
+  doc.objs = doc.objs.filter(o => o.id !== A.id && o.id !== B.id);
+  for (const id of [A.id, B.id]){ const m = meshes.get(id); world.remove(m); meshes.delete(id); }
+  const label = kind === 'union' ? 'Unión' : kind === 'diff' ? 'Resta' : 'Intersección';
+  const o = { id: newId(), kind:'mesh', name: `${label} ${A.name}`, color: A.color, x: r4(c.x), y: r4(c.y), z: r4(c.z), ry: 0, p };
+  doc.objs.push(o); buildObj(o); sel = [o.id]; markSel(); commit(before);
+  toast(`${label} lista · ${(pos.count/3)|0} triángulos`);
+}
+
+/* ---------- acciones ---------- */
+function del(){ if (!sel.length) return; const before = snapshot(); doc.objs = doc.objs.filter(o => !sel.includes(o.id)); sel = []; rebuildAll(); commit(before); }
+function dup(){
+  if (!sel.length) return; const before = snapshot(); const off = Math.max(step(), 0.5); const ids = [];
+  sel.map(find).forEach(o => { const c = JSON.parse(JSON.stringify(o)); c.id = newId(); c.name = o.name + ' copia'; c.x = r4(c.x + off); c.z = r4(c.z + off); doc.objs.push(c); buildObj(c); ids.push(c.id); });
+  sel = ids; markSel(); commit(before);
+}
+function rot(){
+  if (!sel.length) return; const before = snapshot();
+  sel.map(find).forEach(o => { o.ry = r4(((o.ry || 0) + Math.PI/2) % (Math.PI*2)); buildObj(o); });
+  markSel(); commit(before);
+}
+function fit(){
+  const box = new THREE.Box3();
+  const targets = sel.length ? sel.map(id => meshes.get(id)) : [...meshes.values()];
+  targets.forEach(g => box.expandByObject(g));
+  if (box.isEmpty()) { box.set(new THREE.Vector3(-3,0,-3), new THREE.Vector3(3,2,3)); }
+  const c = box.getCenter(new THREE.Vector3()), r = Math.max(box.getSize(new THREE.Vector3()).length()/2, 1);
+  const dir = camera.position.clone().sub(controls.target).normalize();
+  controls.target.copy(c); camera.position.copy(c).addScaledVector(dir, r / Math.sin(camera.fov*Math.PI/360) * 1.1);
+}
+function viewTop(){ const t = controls.target; camera.position.set(t.x, t.y + Math.max(camera.position.distanceTo(t), 10), t.z + 0.001); }
+function viewPersp(){ const t = controls.target, d = Math.max(camera.position.distanceTo(t), 8); camera.position.set(t.x + d*0.6, t.y + d*0.45, t.z + d*0.66); }
+
+document.querySelectorAll('.tool[data-t]').forEach(b => b.onclick = () => setTool(b.dataset.t));
+document.querySelector('[data-a=del]').onclick = del;
+document.querySelector('[data-a=dup]').onclick = dup;
+document.querySelector('[data-a=rot]').onclick = rot;
+$('bUndo').onclick = undo; $('bRedo').onclick = redo;
+$('bFit').onclick = fit; $('bTop').onclick = viewTop; $('bPersp').onclick = viewPersp;
+$('bPanel').onclick = () => $('side').classList.toggle('collapsed');
+
+addEventListener('keydown', ev => {
+  const typing = /INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName);
+  const k = ev.key.toLowerCase(), mod = ev.ctrlKey || ev.metaKey;
+  if (mod && k === 'z' && !ev.shiftKey){ if (!typing){ ev.preventDefault(); undo(); } return; }
+  if (mod && (k === 'y' || (k === 'z' && ev.shiftKey))){ if (!typing){ ev.preventDefault(); redo(); } return; }
+  if (mod && k === 'd'){ ev.preventDefault(); dup(); return; }
+  if (typing) { if (ev.key === 'Escape') document.activeElement.blur(); return; }
+  if (ev.key === 'Escape'){ cancel(); msg(HELP[tool]); return; }
+  if (ev.key === 'Delete' || ev.key === 'Backspace'){ ev.preventDefault(); del(); return; }
+  if (mod) return;
+  if (k === 'v') setTool('select'); else if (k === 'b') setTool('box'); else if (k === 'c') setTool('cyl'); else if (k === 'p') setTool('push');
+  else if (k === 'f') fit(); else if (k === 'r') rot();
+  else if (/^[0-9.,]$/.test(ev.key) && (st || sel.length === 1)){ $('vcb').focus(); }
+});
+
+/* ---------- panel de propiedades ---------- */
+const side = $('side');
+function field(label, key, val, full){ return `<div class="f${full ? ' full' : ''}"><label for="p_${key}">${label}</label><input id="p_${key}" data-k="${key}" value="${val}" ${full ? '' : 'inputmode="decimal"'}></div>`; }
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function refreshUI(){
+  $('bUndo').disabled = !undoS.length; $('bRedo').disabled = !redoS.length;
+  let h = '';
+  if (!sel.length){
+    h = `<h3>Propiedades</h3><p class="empty">Nada seleccionado. Dibuja con Caja (B) o Cilindro (C), o haz clic en un objeto.</p>`;
+  } else if (sel.length === 1){
+    const o = find(sel[0]);
+    h = `<h3>${o.kind === 'box' ? 'Caja' : o.kind === 'cyl' ? 'Cilindro' : 'Sólido booleano'}</h3>`
+      + `<div class="row two" style="grid-template-columns:1fr">${field('Nombre', 'name', esc(o.name), true)}</div>`
+      + `<div class="row">${field('X (m)','x',fmtIn(o.x))}${field('Y (m)','y',fmtIn(o.y))}${field('Z (m)','z',fmtIn(o.z))}</div>`
+      + (o.kind === 'box' ? `<div class="row">${field('Ancho','w',fmtIn(o.w))}${field('Alto','h',fmtIn(o.h))}${field('Fondo','d',fmtIn(o.d))}</div>` : '')
+      + (o.kind === 'cyl' ? `<div class="row two">${field('Radio','r',fmtIn(o.r))}${field('Alto','h',fmtIn(o.h))}</div>` : '')
+      + `<div class="row two">${field('Giro (°)','ry',fmtIn((o.ry||0)*180/Math.PI))}</div>`
+      + `<div class="f"><label>Color</label></div><div class="sw">${COLORS.map(c => `<button title="${c}" data-c="${c}" style="background:${c}" class="${o.color === c ? 'on' : ''}"></button>`).join('')}</div>`
+      + (o.kind === 'mesh' ? `<p class="hint">Resultado de una operación booleana: se mueve, gira y colorea, pero sus medidas ya no se editan.</p>` : '');
+  } else {
+    const [A, B] = sel.map(find);
+    h = `<h3>${sel.length} objetos</h3>`
+      + (sel.length === 2 ? `<p class="hint" style="margin:0 0 6px">A: <b>${esc(A.name)}</b> · B: <b>${esc(B.name)}</b></p>
+        <div class="ops"><button class="btn" data-op="union">Unir</button><button class="btn" data-op="diff">A − B</button><button class="btn" data-op="inter">Intersecar</button></div>
+        <p class="hint">A es el primero que seleccionaste. A − B recorta B de A.</p>` : `<p class="hint">Para booleanos selecciona exactamente dos.</p>`)
+      + `<div class="sw" style="margin-top:10px">${COLORS.map(c => `<button title="${c}" data-c="${c}" style="background:${c}"></button>`).join('')}</div>`;
+  }
+  h += `<div class="list"><h3>Objetos (${doc.objs.length})</h3>${doc.objs.map(o => `<div data-id="${o.id}" class="${sel.includes(o.id) ? 'on' : ''}"><span>${esc(o.name)}</span><small>${o.kind === 'box' ? `${fmt(o.w)}×${fmt(o.d)}×${fmt(o.h)}` : o.kind === 'cyl' ? `⌀${fmt(o.r*2)}×${fmt(o.h)}` : 'sólido'}</small></div>`).join('') || '<p class="empty">Todavía no hay objetos.</p>'}</div>`;
+  side.innerHTML = h;
+}
+const fmtIn = v => String(Math.round(v*1000)/1000);
+side.addEventListener('change', ev => {
+  const k = ev.target.dataset.k; if (!k || sel.length !== 1) return;
+  const o = find(sel[0]), before = snapshot();
+  if (k === 'name'){ o.name = ev.target.value.slice(0, 60) || o.name; }
+  else {
+    const v = parseFloat(ev.target.value.replace(',', '.')); if (!isFinite(v)) { refreshUI(); return; }
+    if (k === 'ry') o.ry = r4(v*Math.PI/180);
+    else if (['w','h','d','r'].includes(k)) o[k] = r4(Math.max(v, 0.001));
+    else o[k] = r4(v);
+  }
+  buildObj(o); markSel(); commit(before);
+});
+side.addEventListener('click', ev => {
+  const c = ev.target.closest('[data-c]'), op = ev.target.closest('[data-op]'), it = ev.target.closest('[data-id]');
+  if (c){ const before = snapshot(); sel.map(find).forEach(o => { o.color = c.dataset.c; buildObj(o); }); markSel(); commit(before); }
+  else if (op) boolOp(op.dataset.op);
+  else if (it){ const id = it.dataset.id; sel = ev.shiftKey ? (sel.includes(id) ? sel.filter(s => s !== id) : [...sel, id]) : [id]; markSel(); refreshUI(); }
+});
+
+/* ---------- archivos ---------- */
+let downloads = null;
+const inClaude = /claude\.ai|claudeusercontent|claude\.site/.test(location.hostname + document.referrer) || window.parent !== window;
+if (window.claude && window.claude.use) window.claude.use('downloads').then(d => { downloads = d; }).catch(() => {});
+async function offer(filename, data){
+  if (!downloads){
+    if (inClaude){ toast('Descargar archivos no está disponible en esta vista'); return; }
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([data])); a.download = filename; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); return;
+  }
+  try { await downloads.save({ filename, data }); toast('Archivo listo: ' + filename); }
+  catch(e){ if (e && e.code !== 'declined') toast('No se pudo guardar el archivo (' + (e.code || 'error') + ')'); }
+}
+$('bSave').onclick = () => offer('modelo-ilustre.json', JSON.stringify(doc));
+$('bGlb').onclick = () => {
+  if (!doc.objs.length){ toast('No hay nada que exportar'); return; }
+  const root = new THREE.Scene();
+  doc.objs.forEach(o => { const g = meshes.get(o.id); const m = g.children[0].clone(); m.name = o.name; m.position.copy(g.position); m.rotation.copy(g.rotation); root.add(m); });
+  new GLTFExporter().parse(root, buf => {
+    const zip = zipSync({ 'modelo-ilustre.glb': new Uint8Array(buf) });
+    offer('modelo-ilustre-glb.zip', zip);
+  }, err => toast('Falló la exportación'), { binary: true });
+};
+$('bOpen').onclick = () => $('fileIn').click();
+$('fileIn').onchange = async ev => {
+  const f = ev.target.files[0]; ev.target.value = ''; if (!f) return;
+  try {
+    const d = JSON.parse(await f.text());
+    if (!d || !Array.isArray(d.objs)) throw 0;
+    const before = snapshot();
+    doc = { v: 1, objs: d.objs.filter(o => o && o.id && ['box','cyl','mesh'].includes(o.kind)) };
+    sel = []; rebuildAll(); commit(before); fit(); toast('Proyecto abierto');
+  } catch(e){ toast('Ese archivo no es un proyecto del modelador'); }
+};
+$('bNew').onclick = () => { if (!doc.objs.length) return; const before = snapshot(); doc = { v: 1, objs: [] }; sel = []; rebuildAll(); commit(before); toast('Proyecto nuevo · Ctrl+Z para recuperar el anterior'); };
+
+/* ---------- realidad virtual (fase 2) ---------- */
+renderer.xr.enabled = true;
+renderer.xr.setReferenceSpaceType('local-floor');
+const Y = new THREE.Vector3(0, 1, 0);
+const vr = { mode: 'maqueta', grabs: new Map(), sq: null, squeezing: new Set(), needLayout: 0, turnLatch: false };
+const pedestal = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.6, 1, 48), new THREE.MeshStandardMaterial({ color: 0xd8d2c8, roughness: 0.9 }));
+const vrFloor = new THREE.Mesh(new THREE.CircleGeometry(8, 64), new THREE.MeshStandardMaterial({ color: 0xcfcac4, roughness: 1 }));
+vrFloor.rotation.x = -Math.PI/2; pedestal.visible = vrFloor.visible = false; scene.add(pedestal, vrFloor);
+const xray = new THREE.Raycaster(), rotM = new THREE.Matrix4();
+const ctrls = [0, 1].map(i => {
+  const c = renderer.xr.getController(i), grip = renderer.xr.getControllerGrip(i);
+  const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3(0, 0, -1)]), new THREE.LineBasicMaterial({ color: 0xaa165e }));
+  line.scale.z = 4; c.add(line);
+  const dot = new THREE.Mesh(new THREE.SphereGeometry(0.01, 12, 8), new THREE.MeshBasicMaterial({ color: 0xaa165e })); dot.visible = false; scene.add(dot);
+  const body = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.03, 0.12), new THREE.MeshStandardMaterial({ color: 0x3b3a3f })); body.position.z = 0.03; grip.add(body);
+  rig.add(c, grip);
+  c.userData = { line, dot, hand: '', gp: null, b4: false, b5: false };
+  c.addEventListener('connected', e => { c.userData.hand = e.data.handedness; c.userData.gp = e.data.gamepad || null; });
+  c.addEventListener('disconnected', () => { c.userData.gp = null; });
+  c.addEventListener('selectstart', () => vrGrab(c));
+  c.addEventListener('selectend', () => vrRelease(c));
+  c.addEventListener('squeezestart', () => { vr.squeezing.add(c); vrSqueezeRef(); });
+  c.addEventListener('squeezeend', () => { vr.squeezing.delete(c); vrSqueezeRef(); });
+  return c;
+});
+function vrPick(c){
+  rotM.identity().extractRotation(c.matrixWorld);
+  xray.ray.origin.setFromMatrixPosition(c.matrixWorld); xray.ray.direction.set(0, 0, -1).applyMatrix4(rotM);
+  return xray.intersectObjects([...meshes.values()].map(g => g.children[0]), false)[0] || null;
+}
+// gatillo: agarrar un objeto con el láser y moverlo/girarlo (siempre vertical, con rejilla)
+function vrGrab(c){
+  const hit = vrPick(c); if (!hit) return;
+  const id = hit.object.userData.id; if ([...vr.grabs.values()].some(g => g.id === id)) return;
+  vr.grabs.set(c, { id, before: snapshot(), inv: c.matrixWorld.clone().invert(), objW: meshes.get(id).matrixWorld.clone() });
+  sel = [id]; markSel(); refreshUI();
+}
+const gM = new THREE.Matrix4(), gP = new THREE.Vector3(), gQ = new THREE.Quaternion(), gS = new THREE.Vector3(), gE = new THREE.Euler();
+function vrMoveGrab(c, g){
+  const o = find(g.id), grp = meshes.get(g.id); if (!o || !grp) { vr.grabs.delete(c); return; }
+  gM.copy(c.matrixWorld).multiply(g.inv).multiply(g.objW).premultiply(world.matrixWorld.clone().invert());
+  gM.decompose(gP, gQ, gS); gE.setFromQuaternion(gQ, 'YXZ');
+  const a = Math.PI/12;
+  o.x = r4(sn(gP.x)); o.y = r4(Math.max(0, sn(gP.y))); o.z = r4(sn(gP.z)); o.ry = r4(step() ? Math.round(gE.y/a)*a : gE.y);
+  grp.position.set(o.x, o.y, o.z); grp.rotation.y = o.ry;
+}
+function vrRelease(c){ const g = vr.grabs.get(c); if (!g) return; vr.grabs.delete(c); commit(g.before); }
+// grip: una mano arrastra y gira la maqueta; dos manos la escalan
+function vrSqueezeRef(){
+  const hands = [...vr.squeezing].slice(0, 2);
+  vr.sq = hands.length ? { hands, p0: hands.map(h => h.getWorldPosition(new THREE.Vector3())), q0: hands[0].getWorldQuaternion(new THREE.Quaternion()), w0: world.matrix.clone() } : null;
+}
+function vrMoveSqueeze(){
+  const s = vr.sq; if (!s) return;
+  const p = s.hands.map(h => h.getWorldPosition(new THREE.Vector3()));
+  const T = new THREE.Matrix4();
+  let m0, m1, yaw, k = 1;
+  if (p.length === 1){
+    m0 = s.p0[0]; m1 = p[0];
+    yaw = new THREE.Euler().setFromQuaternion(s.hands[0].getWorldQuaternion(new THREE.Quaternion()), 'YXZ').y - new THREE.Euler().setFromQuaternion(s.q0, 'YXZ').y;
+  } else {
+    const d0 = s.p0[1].clone().sub(s.p0[0]), d1 = p[1].clone().sub(p[0]);
+    k = THREE.MathUtils.clamp(d1.length() / Math.max(d0.length(), 1e-3), 0.05, 20);
+    yaw = Math.atan2(-d1.z, d1.x) - Math.atan2(-d0.z, d0.x);
+    m0 = s.p0[0].clone().add(s.p0[1]).multiplyScalar(0.5); m1 = p[0].clone().add(p[1]).multiplyScalar(0.5);
+  }
+  T.makeTranslation(m1.x, m1.y, m1.z).multiply(new THREE.Matrix4().makeRotationY(yaw)).multiply(new THREE.Matrix4().makeScale(k, k, k)).multiply(new THREE.Matrix4().makeTranslation(-m0.x, -m0.y, -m0.z)).multiply(s.w0);
+  T.decompose(world.position, world.quaternion, world.scale);
+  if (pedestal.visible) pedestal.visible = false;   // la maqueta ya no está sobre el pedestal
+}
+function modelBox(){
+  world.position.set(0, 0, 0); world.quaternion.identity(); world.scale.setScalar(1); world.updateMatrixWorld(true);
+  const b = new THREE.Box3(); meshes.forEach(g => b.expandByObject(g));
+  if (b.isEmpty()) b.set(new THREE.Vector3(-1, 0, -1), new THREE.Vector3(1, 1, 1));
+  return b;
+}
+function headFrame(){
+  const h = camera.getWorldPosition(new THREE.Vector3());
+  const f = camera.getWorldDirection(new THREE.Vector3()); f.y = 0; if (f.lengthSq() < 1e-4) f.set(0, 0, -1); f.normalize();
+  return { h, f };
+}
+// botón A/X: alterna maqueta sobre pedestal ↔ escala real 1:1
+function vrLayout(mode){
+  vr.mode = mode; vr.sq = null;
+  const b = modelBox(), c = b.getCenter(new THREE.Vector3()), sz = b.getSize(new THREE.Vector3());
+  const real = mode === 'real';
+  grid.visible = ground.visible = axes.visible = real; vrFloor.visible = pedestal.visible = !real;
+  if (!real){
+    const { h, f } = headFrame();
+    const k = Math.min(1.1 / Math.max(sz.x, sz.z, sz.y*1.4, 0.3), 1);
+    const t = h.clone().addScaledVector(f, 0.6 + Math.max(sz.x, sz.z)*k/2); const top = 0.85 + rig.position.y;
+    world.scale.setScalar(k); world.position.set(t.x - c.x*k, top - b.min.y*k, t.z - c.z*k);
+    const r = Math.max(sz.x, sz.z)*k*0.55 + 0.08;
+    pedestal.scale.set(r/0.55, 0.85, r/0.55); pedestal.position.set(t.x, rig.position.y + 0.425, t.z);
+    vrFloor.position.set(h.x, rig.position.y + 0.001, h.z);
+    toast('Maqueta · gatillo agarra piezas · grip con dos manos escala · A cambia a escala real');
+  } else {
+    const hl = camera.position;   // posición de la cabeza dentro del rig
+    rig.rotation.set(0, 0, 0); rig.position.set(c.x - hl.x, 0, b.max.z + 2.5 - hl.z);
+    toast('Escala real 1:1 · stick izquierdo camina · stick derecho gira · A vuelve a maqueta');
+  }
+}
+function vrInput(dt){
+  for (const c of ctrls){
+    const u = c.userData, gp = u.gp; if (!gp) continue;
+    const x = gp.axes[2] || 0, y = gp.axes[3] || 0;
+    if (u.hand === 'left' && Math.hypot(x, y) > 0.15){
+      const { f } = headFrame(), r = new THREE.Vector3(-f.z, 0, f.x), sp = (vr.mode === 'real' ? 2 : 0.8) * dt;
+      rig.position.addScaledVector(f, -y*sp).addScaledVector(r, x*sp);
+    }
+    if (u.hand === 'right'){
+      if (Math.abs(x) > 0.7){ if (!vr.turnLatch){ vr.turnLatch = true; const a = -Math.sign(x)*Math.PI/6, { h } = headFrame(); rig.position.sub(h).applyAxisAngle(Y, a).add(h); rig.rotation.y += a; } }
+      else if (Math.abs(x) < 0.3) vr.turnLatch = false;
+    }
+    const b4 = !!(gp.buttons[4] && gp.buttons[4].pressed), b5 = !!(gp.buttons[5] && gp.buttons[5].pressed);
+    if (b4 && !u.b4) vrLayout(vr.mode === 'real' ? 'maqueta' : 'real');
+    if (b5 && !u.b5){ if (u.hand === 'left') redo(); else undo(); }
+    u.b4 = b4; u.b5 = b5;
+  }
+}
+function vrHover(){
+  const now = new Set();
+  for (const c of ctrls){
+    const u = c.userData;
+    if (vr.grabs.has(c)){ u.dot.visible = false; u.line.scale.z = 0.3; continue; }
+    const hit = vrPick(c);
+    if (hit){ u.line.scale.z = hit.distance / rig.scale.x; u.dot.position.copy(hit.point); u.dot.visible = true; now.add(hit.object.userData.id); }
+    else { u.line.scale.z = 4; u.dot.visible = false; }
+  }
+  if (now.size !== hover.size || [...now].some(id => !hover.has(id))){ hover.clear(); now.forEach(id => hover.add(id)); markSel(); }
+}
+const vrLabel = () => $('bVR').lastChild;
+renderer.xr.addEventListener('sessionstart', () => {
+  cancel(); sun.castShadow = false; vrLabel().nodeValue = 'Salir de VR'; vr.needLayout = 4;
+  try { renderer.xr.setFoveation(1); } catch(e){}
+});
+renderer.xr.addEventListener('sessionend', () => {
+  for (const c of [...vr.grabs.keys()]) vrRelease(c);
+  vr.sq = null; vr.squeezing.clear(); hover.clear(); markSel();
+  world.position.set(0, 0, 0); world.quaternion.identity(); world.scale.setScalar(1);
+  rig.position.set(0, 0, 0); rig.rotation.set(0, 0, 0);
+  grid.visible = ground.visible = axes.visible = true; pedestal.visible = vrFloor.visible = false;
+  ctrls.forEach(c => c.userData.dot.visible = false);
+  sun.castShadow = true; vrLabel().nodeValue = 'Entrar en VR';
+  camera.fov = 45; camera.zoom = 1; camera.quaternion.identity(); camera.position.set(12, 9, 14); resize(); fit();
+});
+$('bVR').onclick = async () => {
+  if (renderer.xr.isPresenting){ renderer.xr.getSession().end(); return; }
+  if (!navigator.xr){ toast(inClaude ? 'claude.ai no permite VR dentro de esta vista: abre la versión publicada aparte' : 'Este navegador no tiene WebXR: usa el navegador del Quest, o Chrome en la PC con el Quest conectado'); return; }
+  let ok = false; try { ok = await navigator.xr.isSessionSupported('immersive-vr'); } catch(e){}
+  if (!ok){ toast(inClaude ? 'claude.ai no permite VR dentro de esta vista: abre la versión publicada aparte' : 'No se detectó un visor VR. Abre esta página en el Quest o conecta el Quest con Air Link'); return; }
+  try {
+    const s = await navigator.xr.requestSession('immersive-vr', { optionalFeatures: ['local-floor', 'bounded-floor'] });
+    await renderer.xr.setSession(s);
+  } catch(e){ toast('No se pudo abrir VR: ' + (e && e.message || e)); }
+};
+
+/* ---------- arranque ---------- */
+function demo(){
+  // maqueta de ejemplo: una casa sencilla con vano de puerta (para probar rápido)
+  doc = { v: 1, objs: [] };
+  const push = s => { const o = Object.assign({ id: newId(), ry: 0 }, s); doc.objs.push(o); return o; };
+  push({ kind:'box', name:'Losa', color:'#d8d2c8', w:8, h:0.15, d:6, x:0, y:0, z:0 });
+  push({ kind:'box', name:'Volumen principal', color:'#f4f2ef', w:6, h:2.7, d:4, x:-0.5, y:0.15, z:0 });
+  push({ kind:'box', name:'Volumen alto', color:'#f4f2ef', w:3, h:3.2, d:3, x:1.5, y:2.85, z:-0.5 });
+  push({ kind:'cyl', name:'Columna', color:'#8c9aa3', r:0.15, h:2.7, x:3.2, y:0.15, z:2.4 });
+}
+try { const s = localStorage.getItem(STORE); if (s) doc = JSON.parse(s); } catch(e){}
+if (!doc.objs || !doc.objs.length) demo();
+rebuildAll(); refreshUI(); setTool('select'); fit();
+$('load').remove();
+
+let last = 0;
+renderer.setAnimationLoop(t => {
+  const dt = Math.min((t - last) / 1000 || 0, 0.1); last = t;
+  if (renderer.xr.isPresenting){
+    if (vr.needLayout && --vr.needLayout === 0) vrLayout('maqueta');
+    vrInput(dt); vr.grabs.forEach((g, c) => vrMoveGrab(c, g)); vrMoveSqueeze(); vrHover();
+  } else controls.update();
+  renderer.render(scene, camera);
+});
+</script>
+<script>
+// aviso si los módulos no cargan
+setTimeout(() => { const l = document.getElementById('load'); if (l) document.getElementById('loadMsg').textContent = 'Está tardando en cargar. Revisa tu conexión y recarga la página.'; }, 12000);
+</script>
+</body>
+</html>
