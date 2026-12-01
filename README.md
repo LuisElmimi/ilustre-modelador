@@ -7,7 +7,7 @@ Modelador 3D por masas de **Ilustre Studio**, para PC y realidad virtual (Meta Q
 ## Estado
 - **Fase 1 · PC (lista):** cajas, cilindros, empujar/jalar caras, booleanos (unir, restar, intersecar), rejilla, medidas en metros, deshacer, guardar/abrir proyecto (.json) y exportar GLB.
 - **Fase 2 · VR (en prueba):** botón *Entrar en VR* con WebXR.
-- **Fase 3 · Colaboración en vivo:** pendiente.
+- **Fase 3 · Colaboración en vivo (en prueba):** botón *Colaborar* → crear sala y compartir el enlace. Cada quien ve el modelo, los cambios, el cursor y la selección de los demás, en PC o en VR.
 - **Fase 4 · Versión pública:** pendiente.
 
 ## Controles en VR (Quest)
@@ -25,5 +25,12 @@ Modelador 3D por masas de **Ilustre Studio**, para PC y realidad virtual (Meta Q
 `V` seleccionar · `B` caja · `C` cilindro · `P` empujar/jalar · `R` girar 90° · `F` encuadrar · `Supr` borrar · `Ctrl+Z` / `Ctrl+Y` · `Ctrl+D` duplicar.
 Escribe medidas en el campo **Medida** (por ejemplo `4x3` y luego `2.7`).
 
+## Colaboración: cómo funciona
+- Conexión directa entre navegadores (WebRTC) con [Trystero](https://github.com/dmotz/trystero); para encontrarse usa relés públicos de Nostr. No hay servidor propio ni costo.
+- Cada objeto lleva un reloj; si dos personas editan lo mismo, gana el cambio más reciente.
+- *Deshacer* solo deshace tus propios cambios, nunca los de otra persona.
+- La sala no tiene servidor: el modelo vive en los navegadores. Si todos salen, cada quien conserva su copia local; para retomar, alguien crea la sala de nuevo con su modelo.
+- Al unirte a una sala, tu modelo anterior queda respaldado en el navegador (`ilustre-modelador-v1-respaldo`).
+
 ## Técnico
-Un solo archivo `index.html`: three.js, WebXR, three-bvh-csg y fflate desde CDN. Sin servidor ni compilación.
+`index.html` + `vendor/trystero.js` (Trystero 0.27.0 empaquetado). three.js, WebXR, three-bvh-csg y fflate desde CDN. Sin servidor ni compilación.

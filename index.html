@@ -67,6 +67,23 @@ button,select,input{font:inherit;color:inherit}
 .load b{font:34px 'Mate SC',serif;color:var(--mag)}
 .load p{color:var(--mute)}
 #fileIn{display:none}
+.modal{position:fixed;inset:0;background:#0006;display:grid;place-items:center;z-index:8;padding:16px}
+.modal[hidden]{display:none}
+.card{position:relative;width:min(420px,100%);max-height:90vh;overflow:auto;background:light-dark(#fff,#2a282c);border-radius:16px;padding:20px;box-shadow:0 20px 60px #0005}
+.card h2{margin:0 0 12px;font:22px 'Mate SC',serif;color:var(--mag)}
+.card .x{position:absolute;right:10px;top:10px}
+.card p{margin:0 0 12px;color:var(--mute);font-size:14px}
+.card .f{margin-bottom:12px}
+.card .f input{height:40px}
+.pri{background:var(--mag);color:#fff;border:0;border-radius:10px;min-height:42px;padding:0 16px;font-weight:600;cursor:pointer;width:100%}
+.pri:hover{filter:brightness(1.1)}
+.sec{background:transparent;border:1px solid var(--line);border-radius:10px;min-height:42px;padding:0 14px;cursor:pointer}
+.joinrow{display:flex;gap:8px}.joinrow input{flex:1;text-transform:uppercase;letter-spacing:.15em}
+.or{display:flex;align-items:center;gap:10px;color:var(--mute);font-size:12px;margin:14px 0}.or::before,.or::after{content:'';flex:1;height:1px;background:var(--line)}
+.code{font:600 34px/1 Inter,sans-serif;letter-spacing:.2em;text-align:center;padding:14px;border:1px dashed var(--mag);border-radius:12px;color:var(--mag);margin-bottom:10px}
+.ppl{list-style:none;padding:0;margin:8px 0 14px}.ppl li{display:flex;align-items:center;gap:8px;padding:6px 0;font-size:14px}
+.ppl i{width:12px;height:12px;border-radius:50%;flex:none}.ppl small{color:var(--mute);margin-left:auto}
+#bCollab.live{background:var(--magsoft);color:var(--mag);font-weight:600}
 @media (max-width:760px){
  .tools{top:auto;bottom:62px;left:50%;transform:translateX(-50%);flex-direction:row;max-width:calc(100% - 20px);overflow-x:auto}
  .sep{width:1px;height:auto;margin:2px 4px}
@@ -83,7 +100,7 @@ button,select,input{font:inherit;color:inherit}
 <div id="vp"></div>
 
 <div class="top">
-  <div class="brand"><b>Ilustre</b><span>Modelador 3D · fase 2</span></div>
+  <div class="brand"><b>Ilustre</b><span>Modelador 3D · fase 3</span></div>
   <div class="grp">
     <button class="btn" id="bUndo" title="Deshacer (Ctrl+Z)"><svg viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg></button>
     <button class="btn" id="bRedo" title="Rehacer (Ctrl+Y)"><svg viewBox="0 0 24 24"><path d="m15 14 5-5-5-5"/><path d="M20 9H10a6 6 0 0 0 0 12h3"/></svg></button>
@@ -93,6 +110,7 @@ button,select,input{font:inherit;color:inherit}
     <button class="btn" id="bTop" title="Vista en planta">Planta</button>
     <button class="btn" id="bPersp" title="Vista en perspectiva">3D</button>
   </div>
+  <div class="grp"><button class="btn" id="bCollab" title="Trabajar con otras personas en vivo"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17" cy="9" r="2.4"/><path d="M15.5 14.2A5 5 0 0 1 21 19"/></svg><span id="collabLbl">Colaborar</span></button></div>
   <div class="grp"><button class="btn" id="bVR" title="Entrar en realidad virtual"><svg viewBox="0 0 24 24"><path d="M3 8h18v8h-6l-2-3h-2l-2 3H3z"/></svg>Entrar en VR</button></div>
   <div class="grp">
     <button class="btn" id="bNew">Nuevo</button>
@@ -128,6 +146,11 @@ button,select,input{font:inherit;color:inherit}
 </div>
 <div class="toast" id="toast"></div>
 <input type="file" id="fileIn" accept=".json,application/json">
+<div class="modal" id="collab" hidden><div class="card" role="dialog" aria-labelledby="collabT">
+  <button class="btn x" id="collabX" title="Cerrar">✕</button>
+  <h2 id="collabT">Trabajar en equipo</h2>
+  <div id="collabBody"></div>
+</div></div>
 
 <script type="importmap">
 {"imports":{
@@ -135,7 +158,8 @@ button,select,input{font:inherit;color:inherit}
  "three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/",
  "three-mesh-bvh":"https://cdn.jsdelivr.net/npm/three-mesh-bvh@0.7.8/src/index.js",
  "three-bvh-csg":"https://cdn.jsdelivr.net/npm/three-bvh-csg@0.0.16/src/index.js",
- "fflate":"https://cdn.jsdelivr.net/npm/fflate@0.8.2/esm/browser.js"
+ "fflate":"https://cdn.jsdelivr.net/npm/fflate@0.8.2/esm/browser.js",
+ "trystero":"./vendor/trystero.js"
 }}
 </script>
 <script type="module">
@@ -150,20 +174,53 @@ const COLORS = ['#f4f2ef','#d8d2c8','#b9a58c','#8c9aa3','#7d8c6a','#c9a227','#aa
 const STORE = 'ilustre-modelador-v1';
 
 /* ---------- estado ---------- */
-let doc = { v: 1, objs: [] };          // documento: lista plana de objetos (listo para Yjs en fase 3)
+let doc = { v: 1, objs: [], dead: {} };
+let net = null;   // conexión de sala (fase 3)          // documento: lista plana de objetos (listo para Yjs en fase 3)
 let sel = [];                           // ids seleccionados, en orden
 let undoS = [], redoS = [];
 let nextId = 1;
 const meshes = new Map();               // id -> THREE.Group
 
-function snapshot(){ return JSON.stringify(doc); }
-function commit(before){ undoS.push(before); if (undoS.length > 80) undoS.shift(); redoS = []; save(); refreshUI(); }
-function undo(){ if (!undoS.length) return; redoS.push(snapshot()); doc = JSON.parse(undoS.pop()); afterLoad(); }
-function redo(){ if (!redoS.length) return; undoS.push(snapshot()); doc = JSON.parse(redoS.pop()); afterLoad(); }
-function afterLoad(){ sel = sel.filter(id => find(id)); rebuildAll(); save(); refreshUI(); }
-function save(){ try { localStorage.setItem(STORE, snapshot()); } catch(e){} }
+/* Cada objeto lleva un reloj _v = [contador, sesión]; gana el cambio más reciente (LWW).
+   Deshacer/rehacer guarda solo lo que cambió esta persona, así no borra el trabajo de otros. */
+const SID = Math.random().toString(36).slice(2, 5);
+let clock = 0;
+const remoteAt = new Map();
+function snapshot(){ return { s: JSON.stringify(doc.objs), t: performance.now() }; }
+const strip = o => { const c = { ...o }; delete c._v; return JSON.stringify(c); };
+const clone = o => o ? JSON.parse(JSON.stringify(o)) : null;
+function publish(id, o){
+  clock++; const v = [clock, SID];
+  if (o){ o._v = v; delete doc.dead[id]; if (net) net.send({ k: 'put', o }); }
+  else { doc.dead[id] = v; if (net) net.send({ k: 'del', id, v }); }
+}
+function commit(before){
+  const b = new Map(JSON.parse(before.s).map(o => [o.id, o])), a = new Map(doc.objs.map(o => [o.id, o]));
+  const e = { b: {}, a: {} }; let n = 0;
+  for (const id of new Set([...b.keys(), ...a.keys()])){
+    if ((remoteAt.get(id) || 0) > before.t) continue;           // lo cambió otra persona mientras tanto
+    const ob = b.get(id), oa = a.get(id);
+    if (ob && oa && strip(ob) === strip(oa)) continue;
+    e.b[id] = ob || null; e.a[id] = clone(oa); n++;
+    publish(id, oa || null);
+  }
+  if (n){ undoS.push(e); if (undoS.length > 80) undoS.shift(); redoS = []; }
+  save(); refreshUI();
+}
+function removeMesh(id){ const m = meshes.get(id); if (m){ world.remove(m); meshes.delete(id); } }
+function applyEntry(m){
+  for (const [id, o] of Object.entries(m)){
+    const i = doc.objs.findIndex(x => x.id === id);
+    if (o){ const c = clone(o); if (i >= 0) doc.objs[i] = c; else doc.objs.push(c); buildObj(c); publish(id, c); }
+    else if (i >= 0){ doc.objs.splice(i, 1); removeMesh(id); publish(id, null); }
+  }
+  sel = sel.filter(id => find(id)); markSel(); save(); refreshUI();
+}
+function undo(){ const e = undoS.pop(); if (!e) return; redoS.push(e); applyEntry(e.b); }
+function redo(){ const e = redoS.pop(); if (!e) return; undoS.push(e); applyEntry(e.a); }
+function save(){ try { localStorage.setItem(STORE, JSON.stringify(doc)); } catch(e){} }
 function find(id){ return doc.objs.find(o => o.id === id); }
-function newId(){ let n = nextId; while (doc.objs.some(o => o.id === 'o'+n)) n++; nextId = n+1; return 'o'+n; }
+function newId(){ let n = nextId; while (find(SID+'-'+n) || doc.dead[SID+'-'+n]) n++; nextId = n+1; return SID+'-'+n; }
 const r4 = v => Math.round(v*1e4)/1e4;
 const fmt = v => (Math.round(v*1000)/1000).toLocaleString('es-MX',{maximumFractionDigits:3});
 
@@ -246,7 +303,11 @@ function rebuildAll(){
   doc.objs.forEach(buildObj);
 }
 const hover = new Set();
-function markSel(){ for (const [id, g] of meshes) g.children[1].material = sel.includes(id) || hover.has(id) ? selEdgeMat : edgeMat; }
+const peers = new Map();   // otras personas en la sala
+function markSel(){
+  const ps = new Map(); peers.forEach(p => (p.sel || []).forEach(id => ps.set(id, p.mat)));
+  for (const [id, g] of meshes) g.children[1].material = sel.includes(id) || hover.has(id) ? selEdgeMat : (ps.get(id) || edgeMat);
+}
 // aristas de sólidos booleanos: solo pliegues reales, sin las líneas internas de la triangulación
 function featureEdges(g){
   const P = g.getAttribute('position').array, nT = P.length/9, cos = Math.cos(25*Math.PI/180);
@@ -331,7 +392,7 @@ function previewCyl(c, r, h){
 function addObj(spec){
   const before = snapshot();
   const o = Object.assign({ id: newId(), name: '', color: COLORS[0], ry: 0 }, spec);
-  o.name = o.name || (o.kind === 'box' ? 'Caja ' : o.kind === 'cyl' ? 'Cilindro ' : 'Sólido ') + o.id.slice(1);
+  o.name = o.name || (o.kind === 'box' ? 'Caja ' : o.kind === 'cyl' ? 'Cilindro ' : 'Sólido ') + (doc.objs.filter(x => x.kind === o.kind).length + 1);
   ['x','y','z','w','h','d','r'].forEach(k => { if (k in o) o[k] = r4(o[k]); });
   doc.objs.push(o); buildObj(o); sel = [o.id]; markSel(); commit(before);
   return o;
@@ -359,13 +420,13 @@ renderer.domElement.addEventListener('pointerdown', ev => {
 
 renderer.domElement.addEventListener('pointermove', onMove);
 function onMove(ev){
-  setRay(ev);
+  setRay(ev); myCursor = groundPt();
   if (tool === 'select'){
     if (st && st.mode === 'move'){
       const p = groundPt(find(st.orig[0][0]).y); if (!p) return;
       const dx = sn(p.x - st.start.x), dz = sn(p.z - st.start.z);
       st.moved = st.moved || dx || dz;
-      st.orig.forEach(([id, x, z]) => { const o = find(id); o.x = r4(x+dx); o.z = r4(z+dz); meshes.get(id).position.set(o.x, o.y, o.z); });
+      st.orig.forEach(([id, x, z]) => { const o = find(id); if (!o) return; o.x = r4(x+dx); o.z = r4(z+dz); meshes.get(id).position.set(o.x, o.y, o.z); live(o); });
       msg(`Moviendo Δx ${fmt(dx)} m · Δz ${fmt(dz)} m`);
     }
     return;
@@ -424,7 +485,7 @@ function pushTo(dist){
   if (st.ax === 'y'){ if (st.sign < 0){ o.y = r4(q.y - dist); } }
   else { const off = st.n.clone().multiplyScalar(dist/2); o.x = r4(q.x + off.x); o.z = r4(q.z + off.z); }
   if (o.kind === 'cyl' && key !== 'h'){ return; }
-  buildObj(o); markSel(); st.dist = dist;
+  buildObj(o); markSel(); st.dist = dist; live(o);
   faceHi.visible = false;
   msg(`Distancia ${fmt(dist)} m · ${key === 'h' ? 'altura' : key === 'w' ? 'ancho' : 'fondo'} ${fmt(nv)} m`);
 }
@@ -483,10 +544,10 @@ $('vcb').addEventListener('keydown', ev => {
       } else st.r = Math.abs(n[0]);
       st.stage = 3; msg('Sube el puntero para la altura · o escríbela'); return;
     }
-    if (st.stage === 3){ st.h = Math.abs(n[0]); if (tool === 'box') st.spec.h = st.h; finishShape(); return; }
+    if (st.stage === 3){ st.h = Math.abs(n[0]); if (tool === 'box') st.spec.h = st.h; finishShape(); ev.target.blur(); return; }
   }
   if (tool === 'push' && st && (st.mode === 'pushHover' || st.mode === 'pushDrag')){
-    pushTo(n[0]); sel = [st.id]; markSel(); commit(st.before); st = null; controls.enabled = true; msg(HELP.push); return;
+    pushTo(n[0]); sel = [st.id]; markSel(); commit(st.before); st = null; controls.enabled = true; msg(HELP.push); ev.target.blur(); return;
   }
   if (tool === 'select' && sel.length === 1){
     const o = find(sel[0]), before = snapshot();
@@ -527,7 +588,7 @@ function boolOp(kind){
   for (let i = 0; i < pos.count; i++){ p[i*3] = r4(pos.getX(i)-c.x); p[i*3+1] = r4(pos.getY(i)-c.y); p[i*3+2] = r4(pos.getZ(i)-c.z); }
   const before = snapshot();
   doc.objs = doc.objs.filter(o => o.id !== A.id && o.id !== B.id);
-  for (const id of [A.id, B.id]){ const m = meshes.get(id); world.remove(m); meshes.delete(id); }
+  removeMesh(A.id); removeMesh(B.id);
   const label = kind === 'union' ? 'Unión' : kind === 'diff' ? 'Resta' : 'Intersección';
   const o = { id: newId(), kind:'mesh', name: `${label} ${A.name}`, color: A.color, x: r4(c.x), y: r4(c.y), z: r4(c.z), ry: 0, p };
   doc.objs.push(o); buildObj(o); sel = [o.id]; markSel(); commit(before);
@@ -660,11 +721,11 @@ $('fileIn').onchange = async ev => {
     const d = JSON.parse(await f.text());
     if (!d || !Array.isArray(d.objs)) throw 0;
     const before = snapshot();
-    doc = { v: 1, objs: d.objs.filter(o => o && o.id && ['box','cyl','mesh'].includes(o.kind)) };
+    doc = { v: 1, objs: d.objs.filter(validObj), dead: doc.dead || {} };
     sel = []; rebuildAll(); commit(before); fit(); toast('Proyecto abierto');
   } catch(e){ toast('Ese archivo no es un proyecto del modelador'); }
 };
-$('bNew').onclick = () => { if (!doc.objs.length) return; const before = snapshot(); doc = { v: 1, objs: [] }; sel = []; rebuildAll(); commit(before); toast('Proyecto nuevo · Ctrl+Z para recuperar el anterior'); };
+$('bNew').onclick = () => { if (!doc.objs.length) return; const before = snapshot(); doc = { v: 1, objs: [], dead: doc.dead || {} }; sel = []; rebuildAll(); commit(before); toast('Proyecto nuevo · Ctrl+Z para recuperar el anterior'); };
 
 /* ---------- realidad virtual (fase 2) ---------- */
 renderer.xr.enabled = true;
@@ -710,7 +771,7 @@ function vrMoveGrab(c, g){
   gM.decompose(gP, gQ, gS); gE.setFromQuaternion(gQ, 'YXZ');
   const a = Math.PI/12;
   o.x = r4(sn(gP.x)); o.y = r4(Math.max(0, sn(gP.y))); o.z = r4(sn(gP.z)); o.ry = r4(step() ? Math.round(gE.y/a)*a : gE.y);
-  grp.position.set(o.x, o.y, o.z); grp.rotation.y = o.ry;
+  grp.position.set(o.x, o.y, o.z); grp.rotation.y = o.ry; live(o);
 }
 function vrRelease(c){ const g = vr.grabs.get(c); if (!g) return; vr.grabs.delete(c); commit(g.before); }
 // grip: una mano arrastra y gira la maqueta; dos manos la escalan
@@ -792,7 +853,7 @@ function vrHover(){
     const u = c.userData;
     if (vr.grabs.has(c)){ u.dot.visible = false; u.line.scale.z = 0.3; continue; }
     const hit = vrPick(c);
-    if (hit){ u.line.scale.z = hit.distance / rig.scale.x; u.dot.position.copy(hit.point); u.dot.visible = true; now.add(hit.object.userData.id); }
+    if (hit){ u.line.scale.z = hit.distance / rig.scale.x; u.dot.position.copy(hit.point); u.dot.visible = true; now.add(hit.object.userData.id); if (u.hand !== 'left') myCursor = hit.point.clone(); }
     else { u.line.scale.z = 4; u.dot.visible = false; }
   }
   if (now.size !== hover.size || [...now].some(id => !hover.has(id))){ hover.clear(); now.forEach(id => hover.add(id)); markSel(); }
@@ -823,20 +884,259 @@ $('bVR').onclick = async () => {
   } catch(e){ toast('No se pudo abrir VR: ' + (e && e.message || e)); }
 };
 
+/* ---------- colaboración en vivo (fase 3) ---------- */
+const PUBLIC_URL = 'https://luiselmimi.github.io/ilustre-modelador/';
+const PCOL = ['#1f77b4', '#2ca02c', '#d62728', '#9467bd', '#e07b00', '#0f9fae', '#8c564b'];
+const sala = { code: null, state: 'off', waiting: false, timer: 0 };
+let myName = ''; try { myName = localStorage.getItem('ilustre-nombre') || ''; } catch(e){}
+let myCursor = null;
+renderer.domElement.addEventListener('pointerleave', () => { myCursor = null; });
+function validObj(o){
+  if (!o || typeof o.id !== 'string' || !['box', 'cyl', 'mesh'].includes(o.kind)) return false;
+  for (const k of ['x', 'y', 'z']) if (!isFinite(o[k])) return false;
+  if (o.kind === 'box' && !(o.w > 0 && o.h > 0 && o.d > 0)) return false;
+  if (o.kind === 'cyl' && !(o.r > 0 && o.h > 0)) return false;
+  if (o.kind === 'mesh' && !(Array.isArray(o.p) && o.p.length % 9 === 0 && o.p.length < 3e6)) return false;
+  if (typeof o.color !== 'string' || !/^#[0-9a-f]{6}$/i.test(o.color)) o.color = '#f4f2ef';
+  o.name = String(o.name || 'Objeto').slice(0, 60);
+  return true;
+}
+const vcmp = (a, b) => { a = a || [0, '']; b = b || [0, '']; return (a[0] - b[0]) || (a[1] < b[1] ? -1 : a[1] > b[1] ? 1 : 0); };
+let uiT = 0, uiPending = false;
+function dirtyUI(){
+  clearTimeout(uiT);
+  uiT = setTimeout(() => { save(); if (side.contains(document.activeElement)) uiPending = true; else refreshUI(); }, 120);
+}
+side.addEventListener('focusout', () => { if (uiPending){ uiPending = false; setTimeout(() => { if (!side.contains(document.activeElement)) refreshUI(); }, 0); } });
+function remotePut(o){
+  if (!validObj(o) || !Array.isArray(o._v)) return;
+  clock = Math.max(clock, +o._v[0] || 0);
+  if (doc.dead[o.id] && vcmp(doc.dead[o.id], o._v) >= 0) return;
+  const i = doc.objs.findIndex(x => x.id === o.id);
+  if (i >= 0 && vcmp(doc.objs[i]._v, o._v) >= 0) return;
+  if (i >= 0) doc.objs[i] = o; else doc.objs.push(o);
+  remoteAt.set(o.id, performance.now());
+  buildObj(o); markSel(); dirtyUI();
+}
+function remoteDel(id, v){
+  if (typeof id !== 'string' || !Array.isArray(v)) return;
+  clock = Math.max(clock, +v[0] || 0);
+  const o = find(id);
+  if (o && vcmp(o._v, v) > 0) return;
+  if (!doc.dead[id] || vcmp(doc.dead[id], v) < 0) doc.dead[id] = v;
+  if (!o) return;
+  doc.objs = doc.objs.filter(x => x.id !== id); removeMesh(id); remoteAt.set(id, performance.now());
+  sel = sel.filter(s => s !== id);
+  if (st && (st.id === id || (st.orig && st.orig.some && st.orig.some(r => r[0] === id)))) { cancel(); msg(HELP[tool]); }
+  for (const [c, g] of vr.grabs) if (g.id === id) vr.grabs.delete(c);
+  markSel(); dirtyUI();
+}
+const liveT = new Map();
+function live(o){
+  if (!net) return; const t = performance.now();
+  if (t - (liveT.get(o.id) || 0) < 70) return; liveT.set(o.id, t);
+  clock++; o._v = [clock, SID]; net.send({ k: 'put', o });
+}
+/* --- personas: avatar, nombre, cursor y manos --- */
+function colorOf(id){ let h = 7; for (const ch of id) h = (h * 31 + ch.charCodeAt(0)) | 0; return PCOL[Math.abs(h) % PCOL.length]; }
+function labelTex(text, color){
+  const c = document.createElement('canvas'); c.width = 512; c.height = 128; const g = c.getContext('2d');
+  g.font = '600 56px Inter, sans-serif'; const w = Math.min(g.measureText(text).width + 60, 512);
+  g.fillStyle = color; g.beginPath(); g.roundRect((512 - w)/2, 20, w, 88, 44); g.fill();
+  g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, 256, 66, 480);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+function makePeer(id){
+  const color = colorOf(id), col = new THREE.Color(color);
+  const grp = new THREE.Group();
+  const headG = new THREE.ConeGeometry(0.16, 0.42, 4); headG.rotateX(Math.PI/2);
+  const head = new THREE.Mesh(headG, new THREE.MeshStandardMaterial({ color: col, roughness: 0.6 }));
+  const label = new THREE.Sprite(new THREE.SpriteMaterial({ map: labelTex('…', color), depthTest: false, transparent: true }));
+  label.scale.set(1.4, 0.35, 1); label.renderOrder = 10;
+  const cur = new THREE.Mesh(new THREE.RingGeometry(0.12, 0.2, 28), new THREE.MeshBasicMaterial({ color: col, side: THREE.DoubleSide, depthTest: false }));
+  cur.rotation.x = -Math.PI/2; cur.renderOrder = 9; cur.visible = false;
+  const hands = [0, 1].map(() => { const m = new THREE.Mesh(new THREE.SphereGeometry(0.06, 16, 12), head.material); m.visible = false; return m; });
+  grp.add(head, label, cur, ...hands); grp.visible = false; world.add(grp);
+  return { id, color, name: '', grp, head, label, cur, hands, sel: [], mat: new THREE.LineBasicMaterial({ color: col }), vr: false };
+}
+function dropPeer(id){
+  const p = peers.get(id); if (!p) return;
+  world.remove(p.grp); p.label.material.map.dispose(); peers.delete(id); markSel();
+}
+const v3 = a => Array.isArray(a) && a.length === 3 && a.every(n => isFinite(n)) ? new THREE.Vector3(a[0], a[1], a[2]) : null;
+function onPresence(id, d){
+  let p = peers.get(id), isNew = false;
+  if (!p){ p = makePeer(id); peers.set(id, p); isNew = true; }
+  const name = String(d.n || 'Invitado').slice(0, 24);
+  if (name !== p.name){ p.name = name; p.label.material.map.dispose(); p.label.material.map = labelTex(name, p.color); p.label.material.needsUpdate = true; isNew = true; }
+  const c = v3(d.c), l = v3(d.l), u = v3(d.u);
+  if (c){
+    p.grp.visible = true; p.head.position.copy(c); p.label.position.copy(c).add(new THREE.Vector3(0, 0.45, 0));
+    if (l){ world.updateMatrixWorld(); p.head.lookAt(world.localToWorld(l.clone())); }
+  }
+  p.cur.visible = !!u; if (u) p.cur.position.copy(u).add(new THREE.Vector3(0, 0.01, 0));
+  const hs = Array.isArray(d.h) ? d.h : [];
+  p.hands.forEach((m, i) => { const h = v3(hs[i]); m.visible = !!h; if (h) m.position.copy(h); });
+  const ns = Array.isArray(d.s) ? d.s.slice(0, 50).map(String) : [];
+  if (ns.join() !== p.sel.join()){ p.sel = ns; markSel(); }
+  if (p.vr !== !!d.vr){ p.vr = !!d.vr; isNew = true; }
+  if (isNew) renderCollab();
+}
+let lastP = '', lastPT = 0;
+const r3 = n => Math.round(n * 1000) / 1000;
+function sendPresence(force){
+  if (!net) return; const now = performance.now();
+  if (!force && now - lastPT < 100) return;
+  world.updateMatrixWorld();
+  const L = v => { const q = world.worldToLocal(v.clone()); return [r3(q.x), r3(q.y), r3(q.z)]; };
+  const cam = camera.getWorldPosition(new THREE.Vector3()), dir = camera.getWorldDirection(new THREE.Vector3());
+  const xr = renderer.xr.isPresenting;
+  const d = { k: 'p', n: myName || 'Invitado', c: L(cam), l: L(cam.clone().addScaledVector(dir, 2)), u: myCursor ? L(myCursor) : null, s: sel.slice(0, 50), vr: xr,
+    h: xr ? ctrls.map(c => L(c.getWorldPosition(new THREE.Vector3()))) : null };
+  const js = JSON.stringify(d);
+  if (!force && js === lastP && now - lastPT < 2000) return;
+  lastP = js; lastPT = now; net.send(d);
+}
+/* --- transporte: WebRTC entre navegadores (Trystero) o, para pruebas en una PC, BroadcastChannel --- */
+async function trysteroNet(code){
+  const { joinRoom } = await import('trystero');
+  const r = joinRoom({ appId: 'luiselmimi/ilustre-modelador', identity: 'none' }, 'sala-' + code);
+  const act = r.makeAction('m');
+  const on = { msg(){}, join(){}, leave(){} };
+  act.onMessage((d, ctx) => on.msg(d, ctx.peerId));
+  r.onPeerJoin(ctx => on.join(ctx.peerId));
+  r.onPeerLeave(ctx => on.leave(ctx.peerId));
+  r.onError(e => toast('Conexión: ' + (e && (e.message || e.code) || 'error')));
+  return { on, send: (d, to) => { act.send(d, to ? { target: to } : undefined).catch(() => {}); }, leave: () => { r.leave().catch(() => {}); } };
+}
+function localNet(code){
+  const me = SID + Math.random().toString(36).slice(2, 6), bc = new BroadcastChannel('ilustre-sala-' + code), known = new Set();
+  const on = { msg(){}, join(){}, leave(){} };
+  const meet = f => { if (!known.has(f)){ known.add(f); on.join(f); } };
+  bc.onmessage = e => {
+    const { f, to, d, sys } = e.data || {}; if (!f || f === me || (to && to !== me)) return;
+    if (sys === 'hola'){ meet(f); if (!to) bc.postMessage({ f: me, to: f, sys: 'hola' }); return; }
+    if (sys === 'adios'){ known.delete(f); on.leave(f); return; }
+    meet(f); on.msg(d, f);
+  };
+  setTimeout(() => bc.postMessage({ f: me, sys: 'hola' }), 30);
+  return { on, send: (d, to) => bc.postMessage({ f: me, to, d }), leave: () => { bc.postMessage({ f: me, sys: 'adios' }); bc.close(); } };
+}
+const isLocal = () => /(^|[#&])local\b/.test(location.hash);
+function onNetMsg(d, from){
+  if (!d || typeof d !== 'object') return;
+  if (d.k === 'put') remotePut(d.o);
+  else if (d.k === 'del') remoteDel(d.id, d.v);
+  else if (d.k === 'p') onPresence(from, d);
+  else if (d.k === 'state' && Array.isArray(d.objs)){
+    const dead = d.dead && typeof d.dead === 'object' ? d.dead : {};
+    if (sala.waiting){
+      sala.waiting = false; clearTimeout(sala.timer);
+      const objs = d.objs.filter(o => validObj(o));
+      doc = { v: 1, objs, dead: {} };
+      for (const [id, v] of Object.entries(dead)) if (Array.isArray(v)) doc.dead[id] = v;
+      [...objs.map(o => o._v), ...Object.values(doc.dead)].forEach(v => { if (v) clock = Math.max(clock, +v[0] || 0); });
+      undoS = []; redoS = []; sel = []; cancel(); rebuildAll(); save(); refreshUI(); fit();
+      toast('Te uniste a la sala: ya ves el modelo compartido');
+    } else {
+      d.objs.forEach(remotePut); for (const [id, v] of Object.entries(dead)) remoteDel(id, v);
+    }
+    renderCollab();
+  }
+}
+function newCode(){ const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let c = ''; for (let i = 0; i < 5; i++) c += A[Math.floor(Math.random() * A.length)]; return c; }
+async function joinSala(code, creating){
+  code = String(code || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8);
+  if (code.length < 4){ toast('El código de sala tiene al menos 4 letras o números'); return; }
+  if (net) leaveSala();
+  const local = isLocal();
+  sala.code = code; sala.state = 'conectando'; renderCollab();
+  try { net = local ? localNet(code) : await trysteroNet(code); }
+  catch(e){ net = null; sala.code = null; sala.state = 'off'; renderCollab(); toast('No se pudo cargar la conexión. Revisa tu internet.'); return; }
+  sala.state = 'on'; sala.waiting = !creating;
+  if (sala.waiting){
+    try { localStorage.setItem(STORE + '-respaldo', JSON.stringify(doc)); } catch(e){}
+    sala.timer = setTimeout(() => { if (sala.waiting){ sala.waiting = false; renderCollab(); toast('Aún no hay nadie más en la sala. Tu modelo se compartirá cuando alguien entre.'); } }, 12000);
+  }
+  net.on.msg = onNetMsg;
+  net.on.join = id => { if (!sala.waiting) net.send({ k: 'state', objs: doc.objs, dead: doc.dead }, id); lastP = ''; sendPresence(true); toast('Alguien entró a la sala'); renderCollab(); };
+  net.on.leave = id => { const p = peers.get(id); dropPeer(id); renderCollab(); if (p) toast((p.name || 'Alguien') + ' salió de la sala'); };
+  history.replaceState(null, '', '#sala=' + code + (local ? '&local' : ''));
+  renderCollab();
+}
+function leaveSala(){
+  if (net) net.leave(); net = null;
+  [...peers.keys()].forEach(dropPeer);
+  clearTimeout(sala.timer); Object.assign(sala, { code: null, state: 'off', waiting: false });
+  history.replaceState(null, '', location.pathname + location.search + (isLocal() ? '#local' : ''));
+  renderCollab();
+}
+const shareLink = () => (inClaude ? PUBLIC_URL : location.origin + location.pathname) + '#sala=' + sala.code;
+function renderCollab(){
+  const n = peers.size, btn = $('bCollab');
+  btn.classList.toggle('live', !!sala.code);
+  $('collabLbl').textContent = sala.code ? `Sala ${sala.code} · ${n + 1}` : 'Colaborar';
+  const body = $('collabBody');
+  if (inClaude){
+    body.innerHTML = `<p>La colaboración en vivo funciona en la versión publicada del modelador, no dentro de claude.ai.</p>
+      <a class="pri" style="display:grid;place-items:center;text-decoration:none" href="${PUBLIC_URL}" target="_blank" rel="noopener">Abrir la versión publicada</a>`;
+    return;
+  }
+  const nameField = `<div class="f full"><label for="myName">Tu nombre (lo ven los demás)</label><input id="myName" maxlength="24" placeholder="Por ejemplo, Mimi" value="${esc(myName)}"></div>`;
+  if (!sala.code){
+    body.innerHTML = `<p>Crea una sala y comparte el enlace. Quienes entren ven y editan el mismo modelo en vivo, desde la PC o desde el Quest.</p>
+      ${nameField}
+      <button class="pri" id="cCreate">Crear sala nueva</button>
+      <div class="or">o únete con un código</div>
+      <div class="joinrow"><input id="cCode" maxlength="8" placeholder="CÓDIGO" aria-label="Código de sala"><button class="sec" id="cJoin">Unirme</button></div>
+      <p style="margin-top:12px;font-size:12px">Al unirte verás el modelo de la sala; el tuyo queda respaldado en este navegador.</p>`;
+    return;
+  }
+  const status = sala.state === 'conectando' ? 'Conectando…' : sala.waiting ? 'Buscando a las demás personas de la sala…' : n ? 'Conectado' : 'Esperando a que alguien entre';
+  body.innerHTML = `<div class="code">${esc(sala.code)}</div>
+    <div class="joinrow" style="margin-bottom:12px"><input id="cLink" readonly value="${esc(shareLink())}" aria-label="Enlace de la sala" style="text-transform:none;letter-spacing:0;font-size:13px"><button class="sec" id="cCopy">Copiar</button></div>
+    <p>${status}</p>
+    ${nameField}
+    <ul class="ppl"><li><i style="background:var(--mag)"></i>${esc(myName || 'Tú')} <small>tú${renderer.xr.isPresenting ? ' · VR' : ''}</small></li>
+    ${[...peers.values()].map(p => `<li><i style="background:${p.color}"></i>${esc(p.name || 'Conectando…')}<small>${p.vr ? 'en VR' : 'en PC'}</small></li>`).join('')}</ul>
+    <button class="sec" id="cLeave" style="width:100%">Salir de la sala</button>`;
+}
+$('bCollab').onclick = () => { renderCollab(); $('collab').hidden = false; };
+$('collabX').onclick = () => { $('collab').hidden = true; };
+$('collab').addEventListener('click', ev => {
+  if (ev.target.id === 'collab') $('collab').hidden = true;
+  const id = ev.target.id;
+  if (id === 'cCreate') joinSala(newCode(), true);
+  else if (id === 'cJoin') joinSala($('cCode').value, false);
+  else if (id === 'cLeave') leaveSala();
+  else if (id === 'cCopy'){
+    const inp = $('cLink');
+    (navigator.clipboard ? navigator.clipboard.writeText(inp.value) : Promise.reject()).then(() => toast('Enlace copiado'), () => { inp.select(); toast('Selecciona y copia el enlace'); });
+  }
+});
+$('collab').addEventListener('input', ev => {
+  if (ev.target.id === 'myName'){ myName = ev.target.value.trim().slice(0, 24); try { localStorage.setItem('ilustre-nombre', myName); } catch(e){} lastP = ''; }
+});
+$('collab').addEventListener('keydown', ev => { if (ev.key === 'Enter' && ev.target.id === 'cCode') joinSala(ev.target.value, false); ev.stopPropagation(); });
+addEventListener('keydown', ev => { if (ev.key === 'Escape' && !$('collab').hidden) $('collab').hidden = true; });
+
 /* ---------- arranque ---------- */
 function demo(){
   // maqueta de ejemplo: una casa sencilla con vano de puerta (para probar rápido)
-  doc = { v: 1, objs: [] };
+  doc = { v: 1, objs: [], dead: {} };
   const push = s => { const o = Object.assign({ id: newId(), ry: 0 }, s); doc.objs.push(o); return o; };
   push({ kind:'box', name:'Losa', color:'#d8d2c8', w:8, h:0.15, d:6, x:0, y:0, z:0 });
   push({ kind:'box', name:'Volumen principal', color:'#f4f2ef', w:6, h:2.7, d:4, x:-0.5, y:0.15, z:0 });
   push({ kind:'box', name:'Volumen alto', color:'#f4f2ef', w:3, h:3.2, d:3, x:1.5, y:2.85, z:-0.5 });
   push({ kind:'cyl', name:'Columna', color:'#8c9aa3', r:0.15, h:2.7, x:3.2, y:0.15, z:2.4 });
 }
-try { const s = localStorage.getItem(STORE); if (s) doc = JSON.parse(s); } catch(e){}
-if (!doc.objs || !doc.objs.length) demo();
+try { const s = localStorage.getItem(STORE); if (s){ const d = JSON.parse(s); doc = { v: 1, objs: (d.objs || []).filter(validObj), dead: d.dead || {} }; } } catch(e){}
+if (!doc.objs.length) demo();
+doc.objs.forEach(o => { if (o._v) clock = Math.max(clock, o._v[0] || 0); });
 rebuildAll(); refreshUI(); setTool('select'); fit();
 $('load').remove();
+renderCollab();
+{ const m = location.hash.match(/sala=([A-Za-z0-9]{4,8})/); if (m && !inClaude) joinSala(m[1], false); }
 
 let last = 0;
 renderer.setAnimationLoop(t => {
@@ -845,6 +1145,7 @@ renderer.setAnimationLoop(t => {
     if (vr.needLayout && --vr.needLayout === 0) vrLayout('maqueta');
     vrInput(dt); vr.grabs.forEach((g, c) => vrMoveGrab(c, g)); vrMoveSqueeze(); vrHover();
   } else controls.update();
+  sendPresence(false);
   renderer.render(scene, camera);
 });
 </script>
