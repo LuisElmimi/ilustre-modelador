@@ -254,15 +254,16 @@ ground.rotation.x = -Math.PI/2; ground.receiveShadow = true; world.add(ground);
 let grid;
 function themeColors(){
   const t = document.documentElement.dataset.theme;
-  const dark = t === 'dark' || (!t && matchMedia('(prefers-color-scheme: dark)').matches);
-  scene.background = new THREE.Color(dark ? 0x1b1a1c : 0xeceae6);
+  const inVR = renderer.xr.isPresenting;   // en el visor siempre cielo claro
+  const dark = !inVR && (t === 'dark' || (!t && matchMedia('(prefers-color-scheme: dark)').matches));
+  scene.background = new THREE.Color(dark ? 0x1b1a1c : inVR ? 0xe4e7ea : 0xeceae6);
   if (grid) world.remove(grid);
   grid = new THREE.GridHelper(100, 100, dark ? 0x5a5560 : 0xa8a2a0, dark ? 0x333036 : 0xd2cdc9);
   grid.position.y = 0.001; world.add(grid);
 }
 themeColors();
-new MutationObserver(themeColors).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
-matchMedia('(prefers-color-scheme: dark)').addEventListener('change', themeColors);
+new MutationObserver(() => themeColors()).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => themeColors());
 
 // ejes de referencia
 const axes = new THREE.Group();
@@ -353,13 +354,13 @@ function alongLine(p0, n){
 
 /* ---------- vistas previas ---------- */
 const ghostMat = new THREE.MeshStandardMaterial({ color: 0xaa165e, transparent: true, opacity: 0.25, depthWrite: false });
-const ghost = new THREE.Mesh(new THREE.BufferGeometry(), ghostMat); ghost.visible = false; scene.add(ghost);
+const ghost = new THREE.Mesh(new THREE.BufferGeometry(), ghostMat); ghost.visible = false; world.add(ghost);
 const ghostEdge = new THREE.LineSegments(new THREE.BufferGeometry(), selEdgeMat); ghost.add(ghostEdge);
 function setGhost(g){ ghost.geometry.dispose(); ghost.geometry = g; ghostEdge.geometry.dispose(); ghostEdge.geometry = new THREE.EdgesGeometry(g); ghost.visible = true; }
 const cursor = new THREE.Mesh(new THREE.RingGeometry(0.06, 0.1, 24), new THREE.MeshBasicMaterial({ color: 0xaa165e, depthTest: false }));
-cursor.rotation.x = -Math.PI/2; cursor.renderOrder = 9; cursor.visible = false; scene.add(cursor);
+cursor.rotation.x = -Math.PI/2; cursor.renderOrder = 9; cursor.visible = false; world.add(cursor);
 const faceHi = new THREE.Mesh(new THREE.PlaneGeometry(1,1), new THREE.MeshBasicMaterial({ color: 0xaa165e, transparent: true, opacity: 0.35, side: THREE.DoubleSide, depthWrite: false }));
-faceHi.visible = false; scene.add(faceHi);
+faceHi.visible = false; world.add(faceHi);
 
 /* ---------- herramientas ---------- */
 let tool = 'select';
@@ -743,11 +744,11 @@ const ctrls = [0, 1].map(i => {
   const dot = new THREE.Mesh(new THREE.SphereGeometry(0.01, 12, 8), new THREE.MeshBasicMaterial({ color: 0xaa165e })); dot.visible = false; scene.add(dot);
   const body = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.03, 0.12), new THREE.MeshStandardMaterial({ color: 0x3b3a3f })); body.position.z = 0.03; grip.add(body);
   rig.add(c, grip);
-  c.userData = { line, dot, hand: '', gp: null, b4: false, b5: false };
-  c.addEventListener('connected', e => { c.userData.hand = e.data.handedness; c.userData.gp = e.data.gamepad || null; });
+  c.userData = { line, dot, grip, hand: '', gp: null, b4: false, b5: false, menuPress: false };
+  c.addEventListener('connected', e => { c.userData.hand = e.data.handedness; c.userData.gp = e.data.gamepad || null; if (e.data.handedness === 'left') grip.add(menuMesh); });
   c.addEventListener('disconnected', () => { c.userData.gp = null; });
-  c.addEventListener('selectstart', () => vrGrab(c));
-  c.addEventListener('selectend', () => vrRelease(c));
+  c.addEventListener('selectstart', () => vrTrigger(c, true));
+  c.addEventListener('selectend', () => vrTrigger(c, false));
   c.addEventListener('squeezestart', () => { vr.squeezing.add(c); vrSqueezeRef(); });
   c.addEventListener('squeezeend', () => { vr.squeezing.delete(c); vrSqueezeRef(); });
   return c;
@@ -773,7 +774,7 @@ function vrMoveGrab(c, g){
   o.x = r4(sn(gP.x)); o.y = r4(Math.max(0, sn(gP.y))); o.z = r4(sn(gP.z)); o.ry = r4(step() ? Math.round(gE.y/a)*a : gE.y);
   grp.position.set(o.x, o.y, o.z); grp.rotation.y = o.ry; live(o);
 }
-function vrRelease(c){ const g = vr.grabs.get(c); if (!g) return; vr.grabs.delete(c); commit(g.before); }
+function vrRelease(c){ const g = vr.grabs.get(c); if (!g) return; vr.grabs.delete(c); const o = find(g.id); if (o && vr.gravity) settle(o); commit(g.before); }
 // grip: una mano arrastra y gira la maqueta; dos manos la escalan
 function vrSqueezeRef(){
   const hands = [...vr.squeezing].slice(0, 2);
@@ -843,24 +844,211 @@ function vrInput(dt){
     }
     const b4 = !!(gp.buttons[4] && gp.buttons[4].pressed), b5 = !!(gp.buttons[5] && gp.buttons[5].pressed);
     if (b4 && !u.b4) vrLayout(vr.mode === 'real' ? 'maqueta' : 'real');
-    if (b5 && !u.b5){ if (u.hand === 'left') redo(); else undo(); }
+    if (b5 && !u.b5){ if (vt) vrCancelTool(); else if (u.hand === 'left') redo(); else undo(); }
     u.b4 = b4; u.b5 = b5;
   }
 }
 function vrHover(){
-  const now = new Set();
+  const now = new Set(); let cell = -1;
   for (const c of ctrls){
     const u = c.userData;
     if (vr.grabs.has(c)){ u.dot.visible = false; u.line.scale.z = 0.3; continue; }
+    const mh = menuHit(c);
+    if (mh){ cell = mh.cell; u.line.scale.z = mh.hit.distance / rig.scale.x; u.dot.position.copy(mh.hit.point); u.dot.visible = true; continue; }
     const hit = vrPick(c);
     if (hit){ u.line.scale.z = hit.distance / rig.scale.x; u.dot.position.copy(hit.point); u.dot.visible = true; now.add(hit.object.userData.id); if (u.hand !== 'left') myCursor = hit.point.clone(); }
     else { u.line.scale.z = 4; u.dot.visible = false; }
   }
   if (now.size !== hover.size || [...now].some(id => !hover.has(id))){ hover.clear(); now.forEach(id => hover.add(id)); markSel(); }
+  if (cell !== vr.hoverCell){ vr.hoverCell = cell; drawMenu(); }
 }
+
+/* ---------- modelar en VR (fase 2B) ---------- */
+// menú de muñeca: una paleta en la mano izquierda; se elige con el láser de la derecha
+const MENU = [
+  { id: 'mover', t: 'Mover' }, { id: 'caja', t: 'Caja' }, { id: 'cil', t: 'Cilindro' }, { id: 'empujar', t: 'Empujar' },
+  { id: 'duplicar', t: 'Duplicar' }, { id: 'borrar', t: 'Borrar' }, { id: 'pintar', t: 'Pintar' }, { id: 'restar', t: 'Restar' },
+  { id: 'unir', t: 'Unir' }, { id: 'undo', t: 'Deshacer', act: true }, { id: 'redo', t: 'Rehacer', act: true }, { id: 'apoyar', t: 'Apoyar', act: true }
+];
+const HINT = {
+  mover: 'Gatillo: agarrar y mover una pieza', caja: 'Gatillo en el piso y arrastra; suelta y sube la mano',
+  cil: 'Gatillo en el centro y arrastra el radio; suelta y sube', empujar: 'Gatillo en una cara y jala',
+  duplicar: 'Gatillo en una pieza: sacas la copia', borrar: 'Gatillo en la pieza que quieres borrar',
+  pintar: 'Gatillo en una pieza · toca Pintar para cambiar color', restar: 'Primero la pieza que se queda', unir: 'Primero una pieza'
+};
+Object.assign(vr, { tool: 'mover', gravity: true, paint: 6, hoverCell: -1, boolA: null });
+let vt = null;   // gesto de modelado en curso en VR
+const menuCv = document.createElement('canvas'); menuCv.width = 512; menuCv.height = 448;
+const menuTex = new THREE.CanvasTexture(menuCv); menuTex.colorSpace = THREE.SRGBColorSpace;
+const menuMesh = new THREE.Mesh(new THREE.PlaneGeometry(0.2, 0.175), new THREE.MeshBasicMaterial({ map: menuTex, transparent: true, side: THREE.DoubleSide }));
+menuMesh.position.set(0, 0.075, -0.02); menuMesh.rotation.x = -Math.PI/3.2;
+function drawMenu(){
+  const g = menuCv.getContext('2d'); g.clearRect(0, 0, 512, 448);
+  g.fillStyle = 'rgba(36,34,38,0.92)'; g.beginPath(); g.roundRect(0, 0, 512, 448, 28); g.fill();
+  MENU.forEach((m, i) => {
+    const x = (i % 4) * 124 + 10, y = Math.floor(i / 4) * 112 + 10, on = !m.act && vr.tool === m.id, hv = vr.hoverCell === i;
+    g.fillStyle = on ? '#aa165e' : hv ? '#5a2a42' : '#3a373d'; g.beginPath(); g.roundRect(x, y, 116, 102, 16); g.fill();
+    g.fillStyle = '#fff'; g.font = '600 25px Inter, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    let label = m.t;
+    if (m.id === 'apoyar') label = vr.gravity ? 'Apoyar: sí' : 'Apoyar: no';
+    g.fillText(label, x + 58, y + (m.id === 'pintar' ? 36 : 51), 108);
+    if (m.id === 'pintar'){ g.fillStyle = COLORS[vr.paint]; g.beginPath(); g.arc(x + 58, y + 70, 17, 0, Math.PI*2); g.fill(); g.strokeStyle = '#fff'; g.lineWidth = 3; g.stroke(); }
+  });
+  let hint = HINT[vr.tool] || '';
+  if ((vr.tool === 'restar' || vr.tool === 'unir') && vr.boolA) hint = vr.tool === 'restar' ? 'Ahora la pieza que se recorta' : 'Ahora la segunda pieza';
+  if (vt && vt.stage === 'height') hint = 'Sube o baja la mano · gatillo para crear · B cancela';
+  g.fillStyle = '#e8e4ea'; g.font = '500 21px Inter, sans-serif'; g.textAlign = 'center'; g.fillText(hint, 256, 410, 490);
+  menuTex.needsUpdate = true;
+}
+function menuHit(c){
+  if (c.userData.hand === 'left' || !menuMesh.parent) return null;
+  rotM.identity().extractRotation(c.matrixWorld);
+  xray.ray.origin.setFromMatrixPosition(c.matrixWorld); xray.ray.direction.set(0, 0, -1).applyMatrix4(rotM);
+  const h = xray.intersectObject(menuMesh, false)[0]; if (!h || !h.uv) return null;
+  const px = h.uv.x * 512, py = (1 - h.uv.y) * 448;
+  if (py > 346) return { cell: -1, hit: h };
+  const col = Math.min(3, Math.floor((px - 4) / 124)), row = Math.min(2, Math.floor((py - 4) / 112));
+  return { cell: row * 4 + col, hit: h };
+}
+function menuClick(i){
+  const m = MENU[i]; if (!m) return;
+  if (m.id === 'undo'){ vrCancelTool(); undo(); }
+  else if (m.id === 'redo'){ vrCancelTool(); redo(); }
+  else if (m.id === 'apoyar') vr.gravity = !vr.gravity;
+  else if (m.id === 'pintar' && vr.tool === 'pintar') vr.paint = (vr.paint + 1) % COLORS.length;
+  else { vrCancelTool(); vr.tool = m.id; vr.boolA = null; }
+  drawMenu();
+}
+// medidas flotando junto a la mano
+const measCv = document.createElement('canvas'); measCv.width = 512; measCv.height = 112;
+const measTex = new THREE.CanvasTexture(measCv); measTex.colorSpace = THREE.SRGBColorSpace;
+const measure = new THREE.Sprite(new THREE.SpriteMaterial({ map: measTex, depthTest: false, transparent: true }));
+measure.scale.set(0.24, 0.0525, 1); measure.renderOrder = 11; measure.visible = false; scene.add(measure);
+let measText = '';
+function showMeasure(text, c){
+  if (text !== measText){
+    measText = text; const g = measCv.getContext('2d'); g.clearRect(0, 0, 512, 112);
+    g.font = '700 46px Inter, sans-serif'; const w = Math.min(g.measureText(text).width + 48, 512);
+    g.fillStyle = '#aa165e'; g.beginPath(); g.roundRect((512 - w)/2, 12, w, 88, 44); g.fill();
+    g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, 256, 58, 490);
+    measTex.needsUpdate = true;
+  }
+  c.getWorldPosition(measure.position); measure.position.y += 0.09; measure.visible = true;
+}
+// rayo y mano en coordenadas del modelo (sirve en maqueta y en 1:1)
+function toModel(){ world.updateMatrixWorld(); return world.matrixWorld.clone().invert(); }
+function modelRay(c){
+  const inv = toModel(); rotM.identity().extractRotation(c.matrixWorld);
+  const o = new THREE.Vector3().setFromMatrixPosition(c.matrixWorld), d = new THREE.Vector3(0, 0, -1).applyMatrix4(rotM);
+  const o2 = o.clone().applyMatrix4(inv), d2 = o.clone().add(d).applyMatrix4(inv).sub(o2).normalize();
+  return new THREE.Ray(o2, d2);
+}
+const handModel = c => c.getWorldPosition(new THREE.Vector3()).applyMatrix4(toModel());
+const m2 = v => fmt(v) + ' m';
+function startDraw(c){
+  const hit = vrPick(c); let p = null, baseY = 0;
+  if (hit && hit.face && hit.face.normal.y > 0.9){ p = hit.point.clone().applyMatrix4(toModel()); baseY = r4(p.y); }
+  else { const r = modelRay(c); p = r.intersectPlane(new THREE.Plane(Y, 0), new THREE.Vector3()); }
+  if (!p) return;
+  p.x = sn(p.x); p.z = sn(p.z); p.y = baseY;
+  vt = { tool: vr.tool, c, stage: 'base', a: p, baseY, b: p.clone(), r: 0, h: 0 };
+}
+function startPush(c){
+  const hit = vrPick(c); if (!hit) return;
+  const o = find(hit.object.userData.id); if (!o || o.kind === 'mesh') return;
+  const ln = hit.face.normal; const ax = Math.abs(ln.x) > 0.9 ? 'x' : Math.abs(ln.y) > 0.9 ? 'y' : Math.abs(ln.z) > 0.9 ? 'z' : null;
+  if (!ax || (o.kind === 'cyl' && ax !== 'y')) return;
+  const sign = Math.sign(ln[ax]), lnr = new THREE.Vector3(); lnr[ax] = sign;
+  const n = lnr.applyAxisAngle(Y, o.ry || 0);
+  st = { mode: 'pushDrag', id: o.id, ax, sign, n, before: snapshot(), orig: { ...o }, dist: 0 };
+  vt = { tool: 'empujar', c, stage: 'push', hand0: handModel(c) };
+  sel = [o.id]; markSel();
+}
+function vrToolFrame(){
+  if (!vt){ measure.visible = false; return; }
+  const c = vt.c;
+  if (vt.stage === 'base'){
+    const p = modelRay(c).intersectPlane(new THREE.Plane(Y, -vt.baseY), new THREE.Vector3());
+    if (p){ p.x = sn(p.x); p.z = sn(p.z); vt.b = p; }
+    if (vt.tool === 'caja'){ vt.spec = boxFrom(vt.a, vt.b, 0); vt.spec.y = vt.baseY; previewBox(vt.spec); showMeasure(`${m2(vt.spec.w)} × ${m2(vt.spec.d)}`, c); }
+    else { vt.r = sn(Math.hypot(vt.b.x - vt.a.x, vt.b.z - vt.a.z)); previewCyl(vt.a, vt.r, 0); showMeasure('Radio ' + m2(vt.r), c); }
+  } else if (vt.stage === 'height'){
+    vt.h = Math.max(step() || 0.01, sn(handModel(c).y - vt.hand0));
+    if (vt.tool === 'caja'){ vt.spec.h = vt.h; previewBox(vt.spec); showMeasure(`${m2(vt.spec.w)} × ${m2(vt.spec.d)} × ${m2(vt.h)}`, c); }
+    else { previewCyl(vt.a, vt.r, vt.h); showMeasure(`⌀ ${m2(vt.r*2)} × ${m2(vt.h)}`, c); }
+  } else if (vt.stage === 'push' && st){
+    const d = sn(handModel(c).sub(vt.hand0).dot(st.n)); pushTo(d);
+    const o = find(st.id); if (o){ const k = st.ax === 'x' ? 'w' : st.ax === 'z' ? 'd' : 'h'; showMeasure((d >= 0 ? '+' : '') + m2(d) + ' → ' + m2(o[k]), c); }
+  }
+}
+function endBase(){
+  const ok = vt.tool === 'caja' ? vt.spec && vt.spec.w >= 0.01 && vt.spec.d >= 0.01 : vt.r >= 0.01;
+  if (!ok){ vrCancelTool(); return; }
+  vt.stage = 'height'; vt.hand0 = handModel(vt.c).y; drawMenu();
+}
+function finishVRShape(){
+  if (vt.tool === 'caja') addObj({ ...vt.spec, h: vt.h, y: vt.baseY });
+  else addObj({ kind: 'cyl', r: vt.r, h: vt.h, x: vt.a.x, y: vt.baseY, z: vt.a.z });
+  ghost.visible = false; vt = null; measure.visible = false; drawMenu();
+}
+function endPush(){ if (st && st.dist) commit(st.before); st = null; vt = null; measure.visible = false; }
+function vrCancelTool(){
+  if (vt && vt.stage === 'push' && st){ const o = find(st.id); if (o){ Object.assign(o, st.orig); buildObj(o); markSel(); } st = null; }
+  vt = null; ghost.visible = false; measure.visible = false; drawMenu();
+}
+function dupGrab(c, o){
+  const before = snapshot(), cp = clone(o); cp.id = newId(); cp.name = o.name + ' copia'; delete cp._v;
+  doc.objs.push(cp); buildObj(cp); sel = [cp.id]; markSel(); commit(before);
+  world.updateMatrixWorld(true);
+  vr.grabs.set(c, { id: cp.id, before: snapshot(), inv: c.matrixWorld.clone().invert(), objW: meshes.get(cp.id).matrixWorld.clone() });
+}
+// apoyar: al soltar, la pieza baja hasta el piso o hasta la pieza que tenga abajo
+function aabbOf(o){
+  const g = meshes.get(o.id).children[0].geometry; if (!g.boundingBox) g.computeBoundingBox();
+  const m = new THREE.Matrix4().compose(new THREE.Vector3(o.x, o.y, o.z), new THREE.Quaternion().setFromAxisAngle(Y, o.ry || 0), new THREE.Vector3(1, 1, 1));
+  return g.boundingBox.clone().applyMatrix4(m);
+}
+function settle(o){
+  const a = aabbOf(o), e = 0.01; let sup = 0;
+  for (const q of doc.objs){
+    if (q.id === o.id || !meshes.get(q.id)) continue; const b = aabbOf(q);
+    if (b.max.x <= a.min.x + e || b.min.x >= a.max.x - e || b.max.z <= a.min.z + e || b.min.z >= a.max.z - e) continue;
+    if (b.max.y <= a.min.y + 0.02) sup = Math.max(sup, b.max.y);
+  }
+  o.y = r4(o.y + sup - a.min.y); meshes.get(o.id).position.y = o.y;
+}
+function vrTrigger(c, down){
+  if (down){
+    const mh = menuHit(c);
+    if (mh){ c.userData.menuPress = true; if (mh.cell >= 0) menuClick(mh.cell); return; }
+    if (vt && vt.stage === 'height'){ finishVRShape(); return; }
+    if (vt) return;
+    const t = vr.tool;
+    if (t === 'mover') return vrGrab(c);
+    if (t === 'caja' || t === 'cil') return startDraw(c);
+    if (t === 'empujar') return startPush(c);
+    const hit = vrPick(c); if (!hit) return;
+    const id = hit.object.userData.id, o = find(id); if (!o) return;
+    if (t === 'duplicar') dupGrab(c, o);
+    else if (t === 'borrar'){ const before = snapshot(); doc.objs = doc.objs.filter(x => x.id !== id); removeMesh(id); sel = sel.filter(x => x !== id); hover.delete(id); commit(before); }
+    else if (t === 'pintar'){ const before = snapshot(); o.color = COLORS[vr.paint]; buildObj(o); markSel(); commit(before); }
+    else if (t === 'unir' || t === 'restar'){
+      if (vr.boolA && vr.boolA !== id && find(vr.boolA)){ sel = [vr.boolA, id]; vr.boolA = null; boolOp(t === 'unir' ? 'union' : 'diff'); }
+      else { vr.boolA = id; sel = [id]; markSel(); refreshUI(); }
+      drawMenu();
+    }
+  } else {
+    if (c.userData.menuPress){ c.userData.menuPress = false; return; }
+    if (vr.grabs.has(c)) return vrRelease(c);
+    if (vt && vt.c === c && vt.stage === 'base') endBase();
+    else if (vt && vt.c === c && vt.stage === 'push') endPush();
+  }
+}
+drawMenu();
+if (/debug/.test(location.hash)) window.__ilustre = { vr, menuMesh, ctrls, THREE, get doc(){ return doc; } };   // solo para pruebas
 const vrLabel = () => $('bVR').lastChild;
 renderer.xr.addEventListener('sessionstart', () => {
-  cancel(); sun.castShadow = false; vrLabel().nodeValue = 'Salir de VR'; vr.needLayout = 4;
+  cancel(); sun.castShadow = false; vrLabel().nodeValue = 'Salir de VR'; vr.needLayout = 4; themeColors(); drawMenu();
   try { renderer.xr.setFoveation(1); } catch(e){}
 });
 renderer.xr.addEventListener('sessionend', () => {
@@ -870,7 +1058,7 @@ renderer.xr.addEventListener('sessionend', () => {
   rig.position.set(0, 0, 0); rig.rotation.set(0, 0, 0);
   grid.visible = ground.visible = axes.visible = true; pedestal.visible = vrFloor.visible = false;
   ctrls.forEach(c => c.userData.dot.visible = false);
-  sun.castShadow = true; vrLabel().nodeValue = 'Entrar en VR';
+  vrCancelTool(); measure.visible = false; sun.castShadow = true; vrLabel().nodeValue = 'Entrar en VR'; setTimeout(() => themeColors(), 0);
   camera.fov = 45; camera.zoom = 1; camera.quaternion.identity(); camera.position.set(12, 9, 14); resize(); fit();
 });
 $('bVR').onclick = async () => {
@@ -998,15 +1186,33 @@ function sendPresence(force){
   lastP = js; lastPT = now; net.send(d);
 }
 /* --- transporte: WebRTC entre navegadores (Trystero) o, para pruebas en una PC, BroadcastChannel --- */
+// Servidor intermedio (TURN) para redes que bloquean la conexión directa. Open Relay de Metered: 20 GB/mes gratis.
+const TURN_API = '';   // p. ej. 'https://TU-APP.metered.live/api/v1/turn/credentials?apiKey=TU_CLAVE'
+async function turnServers(){
+  if (!TURN_API) return null;
+  try {
+    const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 6000);
+    const r = await fetch(TURN_API, { signal: ctl.signal }); clearTimeout(t);
+    const list = await r.json();
+    return Array.isArray(list) ? list.filter(x => x && x.urls).map(x => ({ urls: x.urls, username: x.username, credential: x.credential })) : null;
+  } catch(e){ return null; }
+}
 async function trysteroNet(code){
-  const { joinRoom } = await import('trystero');
-  const r = joinRoom({ appId: 'luiselmimi/ilustre-modelador', identity: 'none' }, 'sala-' + code);
+  const [{ joinRoom }, turn] = await Promise.all([import('trystero'), turnServers()]);
+  const cfg = { appId: 'luiselmimi/ilustre-modelador', identity: 'none' };
+  if (turn && turn.length) cfg.turnConfig = turn;
+  const r = joinRoom(cfg, 'sala-' + code);
   const act = r.makeAction('m');
   const on = { msg(){}, join(){}, leave(){} };
   act.onMessage((d, ctx) => on.msg(d, ctx.peerId));
   r.onPeerJoin(ctx => on.join(ctx.peerId));
   r.onPeerLeave(ctx => on.leave(ctx.peerId));
-  r.onError(e => toast('Conexión: ' + (e && (e.message || e.code) || 'error')));
+  r.onError(e => {
+    const m = String(e && (e.message || e.code) || '');
+    if (/TURN|after exchanging SDP|ICE/i.test(m)) toast(turn && turn.length ? 'No se pudo conectar con la otra persona ni con el servidor intermedio. Intenten de nuevo o cambien de red.' : 'Se encontraron pero sus redes bloquean la conexión directa. Falta configurar el servidor intermedio (TURN).');
+    else toast('Conexión: ' + (m || 'error'));
+    console.warn(e);
+  });
   return { on, send: (d, to) => { act.send(d, to ? { target: to } : undefined).catch(() => {}); }, leave: () => { r.leave().catch(() => {}); } };
 }
 function localNet(code){
@@ -1143,7 +1349,7 @@ renderer.setAnimationLoop(t => {
   const dt = Math.min((t - last) / 1000 || 0, 0.1); last = t;
   if (renderer.xr.isPresenting){
     if (vr.needLayout && --vr.needLayout === 0) vrLayout('maqueta');
-    vrInput(dt); vr.grabs.forEach((g, c) => vrMoveGrab(c, g)); vrMoveSqueeze(); vrHover();
+    vrInput(dt); vr.grabs.forEach((g, c) => vrMoveGrab(c, g)); vrMoveSqueeze(); vrToolFrame(); vrHover();
   } else controls.update();
   sendPresence(false);
   renderer.render(scene, camera);

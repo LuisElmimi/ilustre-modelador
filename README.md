@@ -6,20 +6,24 @@ Modelador 3D por masas de **Ilustre Studio**, para PC y realidad virtual (Meta Q
 
 ## Estado
 - **Fase 1 · PC (lista):** cajas, cilindros, empujar/jalar caras, booleanos (unir, restar, intersecar), rejilla, medidas en metros, deshacer, guardar/abrir proyecto (.json) y exportar GLB.
-- **Fase 2 · VR (en prueba):** botón *Entrar en VR* con WebXR.
+- **Fase 2 · VR (probada en Quest):** botón *Entrar en VR* con WebXR.
+- **Fase 2B · Modelar en VR (en prueba):** menú en la muñeca izquierda con Mover, Caja, Cilindro, Empujar, Duplicar, Borrar, Pintar, Restar, Unir, Deshacer, Rehacer y Apoyar; medidas flotantes junto a la mano.
 - **Fase 3 · Colaboración en vivo (en prueba):** botón *Colaborar* → crear sala y compartir el enlace. Cada quien ve el modelo, los cambios, el cursor y la selección de los demás, en PC o en VR.
 - **Fase 4 · Versión pública:** pendiente.
 
 ## Controles en VR (Quest)
 | Control | Acción |
 |---|---|
-| Gatillo | Agarrar y mover una pieza con el láser |
+| Láser derecho al menú de la muñeca izquierda + gatillo | Elegir herramienta |
+| Gatillo | Usar la herramienta (por defecto: agarrar y mover) |
+| Caja / Cilindro | Gatillo en el piso o encima de una pieza, arrastra la base, suelta, sube la mano y gatillo para crear |
+| Empujar | Gatillo en una cara y jala la mano |
 | Grip (una mano) | Arrastrar y girar toda la maqueta |
 | Grip (dos manos) | Escalar la maqueta |
 | A / X | Cambiar entre maqueta y escala real 1:1 |
 | Stick izquierdo | Caminar |
 | Stick derecho | Girar 30° |
-| B / Y | Deshacer / rehacer |
+| B / Y | Deshacer / rehacer (B cancela si estás dibujando) |
 
 ## Atajos en PC
 `V` seleccionar · `B` caja · `C` cilindro · `P` empujar/jalar · `R` girar 90° · `F` encuadrar · `Supr` borrar · `Ctrl+Z` / `Ctrl+Y` · `Ctrl+D` duplicar.
