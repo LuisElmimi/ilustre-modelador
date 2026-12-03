@@ -100,7 +100,7 @@ button,select,input{font:inherit;color:inherit}
 <div id="vp"></div>
 
 <div class="top">
-  <div class="brand"><b>Ilustre</b><span>Modelador 3D · fase 3</span></div>
+  <div class="brand"><b>Ilustre</b><span>Modelador 3D · fase 2C</span></div>
   <div class="grp">
     <button class="btn" id="bUndo" title="Deshacer (Ctrl+Z)"><svg viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg></button>
     <button class="btn" id="bRedo" title="Rehacer (Ctrl+Y)"><svg viewBox="0 0 24 24"><path d="m15 14 5-5-5-5"/><path d="M20 9H10a6 6 0 0 0 0 12h3"/></svg></button>
@@ -125,6 +125,8 @@ button,select,input{font:inherit;color:inherit}
   <button class="tool on" data-t="select" title="Seleccionar y mover (V)"><svg viewBox="0 0 24 24"><path d="M5 3l14 8-6 1.5L10 19z"/></svg><span class="k">V</span></button>
   <button class="tool" data-t="box" title="Caja (B)"><svg viewBox="0 0 24 24"><path d="M12 3 20 7.5v9L12 21 4 16.5v-9z"/><path d="M4 7.5 12 12l8-4.5M12 12v9"/></svg><span class="k">B</span></button>
   <button class="tool" data-t="cyl" title="Cilindro (C)"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v12c0 1.7 3.1 3 7 3s7-1.3 7-3V6"/></svg><span class="k">C</span></button>
+  <button class="tool" data-t="pen" title="Lápiz: dibujar un contorno y extruirlo (L)"><svg viewBox="0 0 24 24"><path d="M4 20l1.5-5L16 4.5a2.1 2.1 0 0 1 3 3L8.5 18z"/><path d="M14 6.5l3 3"/></svg><span class="k">L</span></button>
+  <button class="tool" data-a="vplane" title="Dibujar en plano vertical (H)"><svg viewBox="0 0 24 24"><path d="M6 4v16M6 4l12 3v13L6 20"/></svg><span class="k">H</span></button>
   <button class="tool" data-t="push" title="Empujar / jalar caras (P)"><svg viewBox="0 0 24 24"><path d="M4 14h12v6H4z"/><path d="M10 11V3M7 6l3-3 3 3"/></svg><span class="k">P</span></button>
   <div class="sep"></div>
   <button class="tool" data-a="dup" title="Duplicar (Ctrl+D)"><svg viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/></svg></button>
@@ -283,6 +285,13 @@ function geomFor(o){
   let g;
   if (o.kind === 'box'){ g = new THREE.BoxGeometry(o.w, o.h, o.d); g.translate(0, o.h/2, 0); }
   else if (o.kind === 'cyl'){ g = new THREE.CylinderGeometry(o.r, o.r, o.h, 48); g.translate(0, o.h/2, 0); }
+  else if (o.kind === 'prism'){
+    // contorno dibujado: puntos 2D en su plano; 'h' = horizontal (sube en Y), 'v' = vertical (sale en Z local)
+    const sh = new THREE.Shape(o.pts.map(([a, b]) => new THREE.Vector2(a, o.pl === 'h' ? -b : b)));
+    g = new THREE.ExtrudeGeometry(sh, { depth: o.h, bevelEnabled: false, curveSegments: 1 });
+    if (o.pl === 'h') g.rotateX(-Math.PI/2);
+    g.clearGroups(); g.deleteAttribute('uv');
+  }
   else { g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(o.p, 3)); g.computeVertexNormals(); }
   return g;
 }
@@ -369,7 +378,8 @@ const HELP = {
   select: 'Clic para seleccionar · Mayús+clic suma · arrastra para mover · fondo vacío: girar vista',
   box: 'Clic en el piso: primera esquina',
   cyl: 'Clic en el piso: centro del cilindro',
-  push: 'Pasa sobre una cara de una caja o cilindro y haz clic'
+  push: 'Pasa sobre una cara (caja, cilindro o forma dibujada) y haz clic',
+  pen: 'Clic en el piso, sobre una pieza o en una pared para empezar · H: plano vertical'
 };
 function setTool(t){
   cancel(); tool = t;
@@ -377,7 +387,7 @@ function setTool(t){
   msg(HELP[t]); controls.enabled = true;
 }
 function msg(t){ $('msg').textContent = t; }
-function cancel(){ st = null; ghost.visible = false; faceHi.visible = false; cursor.visible = false; $('vcb').value = ''; controls.enabled = true; }
+function cancel(){ if (typeof pen !== 'undefined' && pen) penCancel(); st = null; ghost.visible = false; faceHi.visible = false; cursor.visible = false; $('vcb').value = ''; controls.enabled = true; }
 function toast(t){ const el = $('toast'); el.textContent = t; el.classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove('show'), 2400); }
 
 function boxFrom(a, b, h){ // a,b esquinas en el piso
@@ -393,7 +403,7 @@ function previewCyl(c, r, h){
 function addObj(spec){
   const before = snapshot();
   const o = Object.assign({ id: newId(), name: '', color: COLORS[0], ry: 0 }, spec);
-  o.name = o.name || (o.kind === 'box' ? 'Caja ' : o.kind === 'cyl' ? 'Cilindro ' : 'Sólido ') + (doc.objs.filter(x => x.kind === o.kind).length + 1);
+  o.name = o.name || (o.kind === 'box' ? 'Caja ' : o.kind === 'cyl' ? 'Cilindro ' : o.kind === 'prism' ? 'Forma ' : 'Sólido ') + (doc.objs.filter(x => x.kind === o.kind).length + 1);
   ['x','y','z','w','h','d','r'].forEach(k => { if (k in o) o[k] = r4(o[k]); });
   doc.objs.push(o); buildObj(o); sel = [o.id]; markSel(); commit(before);
   return o;
@@ -422,6 +432,21 @@ renderer.domElement.addEventListener('pointerdown', ev => {
 renderer.domElement.addEventListener('pointermove', onMove);
 function onMove(ev){
   setRay(ev); myCursor = groundPt();
+  if (tool === 'pen'){
+    if (pen && pen.stage === 'draw'){
+      cursor.visible = false;
+      const len = penHover(ray.ray, Math.max(step() || 0, camera.position.distanceTo(controls.target) * 0.015));
+      if (len !== null) msg(pen.close ? 'Clic para cerrar la forma' : `Tramo ${fmt(len)} m · clic agrega punto · Enter cierra · Retroceso borra el último`);
+    } else if (pen && pen.stage === 'ext'){
+      const t = alongLine(pen.extO, pen.f.N); if (t === null) return;
+      if (pen.t0 === undefined) pen.t0 = t;
+      const h = penSetH(t - pen.t0); msg(`${pen.pl === 'h' ? 'Altura' : 'Espesor'} ${fmt(h)} m · clic para crear · o escribe la medida`);
+    } else {
+      const hit = pickObj(), p = hit ? hit.point : groundPt();
+      if (p){ cursor.position.copy(p).add(new THREE.Vector3(0, 0.003, 0)); cursor.visible = true; }
+    }
+    return;
+  }
   if (tool === 'select'){
     if (st && st.mode === 'move'){
       const p = groundPt(find(st.orig[0][0]).y); if (!p) return;
@@ -459,26 +484,81 @@ function onMove(ev){
     }
     const hit = pickObj();
     const o = hit && find(hit.object.userData.id);
-    if (!o || o.kind === 'mesh'){ faceHi.visible = false; st = null; msg(o ? 'Este sólido viene de una operación booleana: empujar caras aún no aplica' : HELP.push); return; }
-    const ln = hit.face.normal.clone(); const ax = Math.abs(ln.x) > 0.9 ? 'x' : Math.abs(ln.y) > 0.9 ? 'y' : Math.abs(ln.z) > 0.9 ? 'z' : null;
-    if (!ax || (o.kind === 'cyl' && ax !== 'y')){ faceHi.visible = false; st = null; msg('En cilindros solo se empujan la tapa y la base'); return; }
-    const sign = Math.sign(ln[ax]);
-    const grp = meshes.get(o.id);
-    const lnr = new THREE.Vector3(); lnr[ax] = sign;
-    const n = lnr.clone().applyAxisAngle(new THREE.Vector3(0,1,0), o.ry || 0);
-    const lc = new THREE.Vector3(0, o.h/2, 0); lc[ax] += sign * (ax === 'y' ? o.h/2 : ax === 'x' ? o.w/2 : o.d/2);
-    const center = grp.localToWorld(lc.clone());
-    st = { mode:'pushHover', id: o.id, ax, sign, n, center, before: snapshot(), orig: { ...o } };
+    const fi = o ? faceInfo(o, hit) : null;
+    if (!fi || fi.err){ faceHi.visible = false; st = null; msg(fi && fi.err || HELP.push); return; }
+    st = { mode:'pushHover', id: o.id, ...fi, before: snapshot(), orig: clone(o) };
     // resaltar la cara
-    const sz = ax === 'x' ? [o.d, o.h] : ax === 'z' ? [o.w, o.h] : o.kind === 'cyl' ? [o.r*2, o.r*2] : [o.w, o.d];
-    faceHi.scale.set(sz[0], sz[1], 1); faceHi.position.copy(center).addScaledVector(n, 0.004);
-    faceHi.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1), n); faceHi.visible = true;
+    faceHi.scale.set(Math.max(fi.size[0], 0.01), Math.max(fi.size[1], 0.01), 1); faceHi.position.copy(fi.center).addScaledVector(fi.n, 0.004);
+    faceHi.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1), fi.n); faceHi.visible = true;
     msg('Clic y arrastra para empujar o jalar · o escribe la distancia');
   }
 }
 
+// cara bajo el puntero: hacia dónde se empuja, su centro y tamaño (en coordenadas del modelo)
+const UPV = new THREE.Vector3(0, 1, 0);
+const toModelPt = (o, v) => v.clone().applyAxisAngle(UPV, o.ry || 0).add(new THREE.Vector3(o.x, o.y, o.z));
+const polyArea = P => { let A = 0; for (let i = 0; i < P.length; i++){ const [a, b] = P[i], [c, d] = P[(i+1) % P.length]; A += a*d - c*b; } return A/2; };
+const polyCenter = P => { let a = 0, b = 0; P.forEach(q => { a += q[0]; b += q[1]; }); return [a/P.length, b/P.length]; };
+function faceInfo(o, hit){
+  if (o.kind === 'mesh') return { err: 'Este sólido viene de una operación booleana: empujar caras aún no aplica' };
+  const ln = hit.face.normal;
+  if (o.kind === 'prism'){
+    const lp = meshes.get(o.id).worldToLocal(hit.point.clone()), capAx = o.pl === 'h' ? 'y' : 'z';
+    if (Math.abs(ln[capAx]) > 0.9){
+      const sign = Math.sign(ln[capAx]), loc = new THREE.Vector3(); loc[capAx] = sign;
+      const [ca, cb] = polyCenter(o.pts), lc = o.pl === 'h' ? new THREE.Vector3(ca, sign > 0 ? o.h : 0, cb) : new THREE.Vector3(ca, cb, sign > 0 ? o.h : 0);
+      const xs = o.pts.map(q => q[0]), ys = o.pts.map(q => q[1]);
+      return { face: 'cap', sign, n: loc.applyAxisAngle(UPV, o.ry || 0), center: toModelPt(o, lc), size: [Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)] };
+    }
+    const q = o.pl === 'h' ? [lp.x, lp.z] : [lp.x, lp.y], P = o.pts; let best = 0, bd = Infinity;
+    for (let i = 0; i < P.length; i++){
+      const [a, b] = P[i], [c, d] = P[(i+1) % P.length], dx = c-a, dy = d-b, L2 = dx*dx + dy*dy || 1;
+      const t = Math.max(0, Math.min(1, ((q[0]-a)*dx + (q[1]-b)*dy) / L2)), e = Math.hypot(a + t*dx - q[0], b + t*dy - q[1]);
+      if (e < bd){ bd = e; best = i; }
+    }
+    const [a, b] = P[best], [c, d] = P[(best+1) % P.length], L = Math.hypot(c-a, d-b) || 1, ccw = polyArea(P) > 0;
+    const n2 = ccw ? [(d-b)/L, -(c-a)/L] : [-(d-b)/L, (c-a)/L];
+    const loc = o.pl === 'h' ? new THREE.Vector3(n2[0], 0, n2[1]) : new THREE.Vector3(n2[0], n2[1], 0);
+    const lc = o.pl === 'h' ? new THREE.Vector3((a+c)/2, o.h/2, (b+d)/2) : new THREE.Vector3((a+c)/2, (b+d)/2, o.h/2);
+    return { face: 'side', edge: best, n2, n: loc.applyAxisAngle(UPV, o.ry || 0).normalize(), center: toModelPt(o, lc), size: [L, o.h] };
+  }
+  const ax = Math.abs(ln.x) > 0.9 ? 'x' : Math.abs(ln.y) > 0.9 ? 'y' : Math.abs(ln.z) > 0.9 ? 'z' : null;
+  if (!ax || (o.kind === 'cyl' && ax !== 'y')) return { err: 'En cilindros solo se empujan la tapa y la base' };
+  const sign = Math.sign(ln[ax]), loc = new THREE.Vector3(); loc[ax] = sign;
+  const lc = new THREE.Vector3(0, o.h/2, 0); lc[ax] += sign * (ax === 'y' ? o.h/2 : ax === 'x' ? o.w/2 : o.d/2);
+  const size = ax === 'x' ? [o.d, o.h] : ax === 'z' ? [o.w, o.h] : o.kind === 'cyl' ? [o.r*2, o.r*2] : [o.w, o.d];
+  return { face: ax, ax, sign, n: loc.applyAxisAngle(UPV, o.ry || 0), center: toModelPt(o, lc), size };
+}
+// mover un lado del contorno: sus dos vértices se deslizan sobre los lados vecinos
+function offsetEdge(P, i, n2, d){
+  const N = P.length, j = (i+1) % N, out = P.map(q => q.slice());
+  const slide = (k, other) => {
+    let ux = P[k][0] - P[other][0], uy = P[k][1] - P[other][1]; const L = Math.hypot(ux, uy) || 1; ux /= L; uy /= L;
+    const dot = ux*n2[0] + uy*n2[1];
+    if (Math.abs(dot) > 0.2){ const t = d / dot; out[k] = [P[k][0] + ux*t, P[k][1] + uy*t]; }
+    else out[k] = [P[k][0] + n2[0]*d, P[k][1] + n2[1]*d];
+  };
+  slide(i, (i - 1 + N) % N); slide(j, (j + 1) % N);
+  const A0 = polyArea(P), A1 = polyArea(out);
+  if (Math.sign(A0) !== Math.sign(A1) || Math.abs(A1) < 1e-4) return null;
+  return out.map(q => [r4(q[0]), r4(q[1])]);
+}
 function pushTo(dist){
-  const o = find(st.id), q = st.orig;
+  const o = find(st.id), q = st.orig; if (!o) return;
+  if (o.kind === 'prism'){
+    const min = step() || 0.01;
+    if (st.face === 'cap'){
+      let nv = q.h + dist; if (nv < min){ nv = min; dist = min - q.h; }
+      o.h = r4(nv);
+      if (st.sign < 0){ const ax = q.pl === 'h' ? new THREE.Vector3(0, 1, 0) : new THREE.Vector3(0, 0, 1).applyAxisAngle(UPV, q.ry || 0); o.x = r4(q.x - ax.x*dist); o.y = r4(q.y - ax.y*dist); o.z = r4(q.z - ax.z*dist); }
+      msg(`Distancia ${fmt(dist)} m · ${q.pl === 'h' ? 'altura' : 'espesor'} ${fmt(nv)} m`);
+    } else {
+      const np = offsetEdge(q.pts, st.edge, st.n2, dist); if (!np) return;
+      o.pts = np; msg(`Lado movido ${fmt(dist)} m`);
+    }
+    buildObj(o); markSel(); st.dist = dist; live(o); faceHi.visible = false;
+    return;
+  }
   const key = st.ax === 'x' ? 'w' : st.ax === 'z' ? 'd' : 'h';
   const min = step() || 0.01;
   let nv = q[key] + dist; if (nv < min) { nv = min; dist = min - q[key]; }
@@ -491,6 +571,88 @@ function pushTo(dist){
   msg(`Distancia ${fmt(dist)} m · ${key === 'h' ? 'altura' : key === 'w' ? 'ancho' : 'fondo'} ${fmt(nv)} m`);
 }
 
+
+/* ---------- lápiz: dibujar contornos y extruir (fase 2C) ---------- */
+let pen = null, penVertical = false;
+const penLine = new THREE.Line(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: 0xaa165e, depthTest: false }));
+const penDots = new THREE.Points(new THREE.BufferGeometry(), new THREE.PointsMaterial({ color: 0xaa165e, size: 9, sizeAttenuation: false, depthTest: false }));
+penLine.renderOrder = penDots.renderOrder = 8; penLine.frustumCulled = penDots.frustumCulled = false; penLine.visible = penDots.visible = false;
+world.add(penLine, penDots);
+function penFrame(pl, o, ry){
+  const R = new THREE.Vector3(Math.cos(ry), 0, -Math.sin(ry)), U = new THREE.Vector3(0, 1, 0), N = new THREE.Vector3(Math.sin(ry), 0, Math.cos(ry));
+  if (pl === 'h') return { N: U, plane: new THREE.Plane(U, -o.y), toL: v => [v.x - o.x, v.z - o.z], toM: (a, b, h = 0) => new THREE.Vector3(o.x + a, o.y + h, o.z + b) };
+  return { N, plane: new THREE.Plane(N, -N.dot(o)), toL: v => { const d = v.clone().sub(o); return [d.dot(R), d.dot(U)]; }, toM: (a, b, h = 0) => o.clone().addScaledVector(R, a).addScaledVector(U, b).addScaledVector(N, h) };
+}
+// p: punto del modelo donde empieza; nFace: normal de la cara tocada (o null si es el piso); camDir: hacia dónde se mira
+function penBegin(p, nFace, camDir){
+  let pl = 'h', ry = 0; const o = p.clone();
+  const wall = nFace && Math.abs(nFace.y) < 0.5;
+  if (penVertical || wall){
+    let n = wall ? nFace.clone().setY(0).normalize() : null;
+    if (!n){ const d = camDir.clone().setY(0); n = Math.abs(d.x) > Math.abs(d.z) ? new THREE.Vector3(-Math.sign(d.x) || 1, 0, 0) : new THREE.Vector3(0, 0, -Math.sign(d.z) || 1); o.x = sn(o.x); o.z = sn(o.z); }
+    pl = 'v'; ry = Math.atan2(n.x, n.z); o.y = Math.max(0, sn(o.y));
+  } else { o.x = sn(o.x); o.z = sn(o.z); }
+  pen = { pl, ry, o, f: penFrame(pl, o, ry), pts: [[0, 0]], cur: [0, 0], close: false, stage: 'draw', h: 0 };
+  penRender();
+}
+function penSnap(L, thr){
+  let a = sn(L[0]), b = sn(L[1]); const P = pen.pts, last = P[P.length - 1];
+  const dx = a - last[0], dy = b - last[1], tol = Math.tan(7 * Math.PI / 180);
+  if (Math.abs(dx) < Math.abs(dy) * tol) a = last[0]; else if (Math.abs(dy) < Math.abs(dx) * tol) b = last[1];
+  if (P.length >= 3 && Math.hypot(a - P[0][0], b - P[0][1]) < thr) return { p: P[0].slice(), close: true };
+  return { p: [a, b], close: false };
+}
+// mueve el punto en curso con un rayo (en coordenadas del modelo); devuelve el largo del tramo
+function penHover(r, thr){
+  const hit = r.intersectPlane(pen.f.plane, new THREE.Vector3()); if (!hit) return null;
+  const s = penSnap(pen.f.toL(hit), thr); pen.cur = s.p; pen.close = s.close; penRender();
+  const last = pen.pts[pen.pts.length - 1]; return Math.hypot(pen.cur[0] - last[0], pen.cur[1] - last[1]);
+}
+function penAdd(){
+  if (pen.close) return penClose();
+  const last = pen.pts[pen.pts.length - 1];
+  if (Math.hypot(pen.cur[0] - last[0], pen.cur[1] - last[1]) < 1e-4) return false;
+  pen.pts.push(pen.cur.slice()); penRender(); return false;
+}
+function penAddLength(L){   // escribir el largo del siguiente tramo
+  const last = pen.pts[pen.pts.length - 1]; let dx = pen.cur[0] - last[0], dy = pen.cur[1] - last[1]; const d = Math.hypot(dx, dy);
+  if (d < 1e-6){ dx = 1; dy = 0; } else { dx /= d; dy /= d; }
+  pen.cur = [r4(last[0] + dx*L), r4(last[1] + dy*L)]; pen.close = false; pen.pts.push(pen.cur.slice()); penRender();
+}
+function penClose(){
+  if (pen.pts.length < 3 || Math.abs(polyArea(pen.pts)) < 1e-4) return false;
+  pen.stage = 'ext'; pen.h = 0; pen.close = false;
+  const [ca, cb] = polyCenter(pen.pts); pen.extO = pen.f.toM(ca, cb);
+  penRender(); return true;
+}
+function penSpec(){
+  let h = pen.h; const min = step() || 0.01; if (Math.abs(h) < min) h = min;
+  const o = pen.o.clone(); if (h < 0){ o.addScaledVector(pen.f.N, h); h = -h; }
+  return { kind: 'prism', pl: pen.pl, pts: pen.pts.map(q => [r4(q[0]), r4(q[1])]), h, x: o.x, y: o.y, z: o.z, ry: r4(pen.ry) };
+}
+function penSetH(h){ pen.h = sn(h); penRender(); return pen.h; }
+function penFinish(){
+  const spec = penSpec(); penCancel(); addObj(spec);
+}
+function penBack(){
+  if (!pen) return;
+  if (pen.stage === 'ext'){ pen.stage = 'draw'; ghost.visible = false; }
+  else { pen.pts.pop(); if (!pen.pts.length){ penCancel(); return; } }
+  penRender();
+}
+function penCancel(){ pen = null; penLine.visible = penDots.visible = false; ghost.visible = false; }
+function penRender(){
+  if (!pen){ penCancel(); return; }
+  const P = pen.stage === 'draw' ? [...pen.pts, pen.cur] : [...pen.pts, pen.pts[0]];
+  const pos = []; P.forEach(([a, b]) => { const v = pen.f.toM(a, b); pos.push(v.x, v.y, v.z); });
+  penLine.geometry.dispose(); penLine.geometry = new THREE.BufferGeometry(); penLine.geometry.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  penDots.geometry.dispose(); penDots.geometry = new THREE.BufferGeometry(); penDots.geometry.setAttribute('position', new THREE.Float32BufferAttribute(pos.slice(0, pen.pts.length * 3), 3));
+  penLine.material.color.set(pen.close ? 0x2e7d32 : 0xaa165e);
+  penLine.visible = penDots.visible = true;
+  if (pen.stage === 'ext'){
+    const sp = penSpec(), g = geomFor(sp); g.rotateY(sp.ry); g.translate(sp.x, sp.y, sp.z); setGhost(g);
+  } else ghost.visible = false;
+}
 renderer.domElement.addEventListener('pointerup', ev => {
   if (ev.button !== 0) return;
   setRay(ev);
@@ -505,6 +667,20 @@ renderer.domElement.addEventListener('pointerup', ev => {
     st = null; controls.enabled = true; msg(HELP.push); return;
   }
   if ((tool === 'box' || tool === 'cyl') && click){ onMove(ev); stageClick(); }
+  if (tool === 'pen' && click){
+    if (!pen){
+      const hit = pickObj(); let p = null, n = null;
+      if (hit){ const o = find(hit.object.userData.id); p = hit.point.clone(); n = hit.face.normal.clone().applyAxisAngle(UPV, (o && o.ry) || 0); }
+      else p = groundPt();
+      if (!p) return;
+      penBegin(p, n, camera.getWorldDirection(new THREE.Vector3())); cursor.visible = false;
+      msg(pen.pl === 'h' ? 'Dibujando en plano horizontal · clic agrega puntos' : 'Dibujando en plano vertical · clic agrega puntos');
+      return;
+    }
+    onMove(ev);
+    if (pen.stage === 'draw'){ if (penAdd()){ pen.t0 = undefined; msg('Mueve el puntero para dar altura · clic para crear · o escribe la medida'); } }
+    else penFinish();
+  }
 });
 
 function stageClick(){
@@ -536,6 +712,11 @@ $('vcb').addEventListener('keydown', ev => {
   ev.preventDefault();
   const n = nums(ev.target.value); ev.target.value = '';
   if (!n.length) return;
+  if (tool === 'pen' && pen){
+    if (pen.stage === 'draw') penAddLength(n[0]);
+    else { pen.h = n[0]; penFinish(); ev.target.blur(); }
+    return;
+  }
   if ((tool === 'box' || tool === 'cyl') && st){
     if (st.stage === 2){
       if (tool === 'box'){
@@ -566,7 +747,7 @@ evaluator.attributes = ['position', 'normal'];
 evaluator.useGroups = false;
 function brushOf(o){
   const g = geomFor(o);
-  if (o.kind !== 'mesh') { const ng = g.toNonIndexed(); g.dispose(); ng.deleteAttribute('uv'); return finishBrush(ng, o); }
+  if (o.kind !== 'mesh') { const ng = g.index ? g.toNonIndexed() : g; if (ng !== g) g.dispose(); if (ng.getAttribute('uv')) ng.deleteAttribute('uv'); ng.clearGroups(); return finishBrush(ng, o); }
   return finishBrush(g, o);
 }
 function finishBrush(g, o){
@@ -624,6 +805,8 @@ document.querySelectorAll('.tool[data-t]').forEach(b => b.onclick = () => setToo
 document.querySelector('[data-a=del]').onclick = del;
 document.querySelector('[data-a=dup]').onclick = dup;
 document.querySelector('[data-a=rot]').onclick = rot;
+function toggleVPlane(){ penVertical = !penVertical; document.querySelector('[data-a=vplane]').classList.toggle('on', penVertical); toast(penVertical ? 'Plano vertical: el siguiente dibujo va de pie, de frente a ti' : 'Plano automático: piso, encima de piezas o sobre paredes'); if (typeof drawMenu === 'function') drawMenu(); }
+document.querySelector('[data-a=vplane]').onclick = toggleVPlane;
 $('bUndo').onclick = undo; $('bRedo').onclick = redo;
 $('bFit').onclick = fit; $('bTop').onclick = viewTop; $('bPersp').onclick = viewPersp;
 $('bPanel').onclick = () => $('side').classList.toggle('collapsed');
@@ -631,6 +814,11 @@ $('bPanel').onclick = () => $('side').classList.toggle('collapsed');
 addEventListener('keydown', ev => {
   const typing = /INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName);
   const k = ev.key.toLowerCase(), mod = ev.ctrlKey || ev.metaKey;
+  if (pen && !typing){
+    if (ev.key === 'Enter'){ ev.preventDefault(); if (pen.stage === 'draw'){ if (penClose()){ pen.t0 = undefined; msg('Mueve el puntero para dar altura · clic para crear'); } } else penFinish(); return; }
+    if (ev.key === 'Backspace' || (mod && k === 'z')){ ev.preventDefault(); penBack(); return; }
+    if (ev.key === 'Escape'){ penCancel(); msg(HELP.pen); return; }
+  }
   if (mod && k === 'z' && !ev.shiftKey){ if (!typing){ ev.preventDefault(); undo(); } return; }
   if (mod && (k === 'y' || (k === 'z' && ev.shiftKey))){ if (!typing){ ev.preventDefault(); redo(); } return; }
   if (mod && k === 'd'){ ev.preventDefault(); dup(); return; }
@@ -639,6 +827,7 @@ addEventListener('keydown', ev => {
   if (ev.key === 'Delete' || ev.key === 'Backspace'){ ev.preventDefault(); del(); return; }
   if (mod) return;
   if (k === 'v') setTool('select'); else if (k === 'b') setTool('box'); else if (k === 'c') setTool('cyl'); else if (k === 'p') setTool('push');
+  else if (k === 'l') setTool('pen'); else if (k === 'h') toggleVPlane();
   else if (k === 'f') fit(); else if (k === 'r') rot();
   else if (/^[0-9.,]$/.test(ev.key) && (st || sel.length === 1)){ $('vcb').focus(); }
 });
@@ -654,11 +843,12 @@ function refreshUI(){
     h = `<h3>Propiedades</h3><p class="empty">Nada seleccionado. Dibuja con Caja (B) o Cilindro (C), o haz clic en un objeto.</p>`;
   } else if (sel.length === 1){
     const o = find(sel[0]);
-    h = `<h3>${o.kind === 'box' ? 'Caja' : o.kind === 'cyl' ? 'Cilindro' : 'Sólido booleano'}</h3>`
+    h = `<h3>${o.kind === 'box' ? 'Caja' : o.kind === 'cyl' ? 'Cilindro' : o.kind === 'prism' ? 'Forma dibujada' : 'Sólido booleano'}</h3>`
       + `<div class="row two" style="grid-template-columns:1fr">${field('Nombre', 'name', esc(o.name), true)}</div>`
       + `<div class="row">${field('X (m)','x',fmtIn(o.x))}${field('Y (m)','y',fmtIn(o.y))}${field('Z (m)','z',fmtIn(o.z))}</div>`
       + (o.kind === 'box' ? `<div class="row">${field('Ancho','w',fmtIn(o.w))}${field('Alto','h',fmtIn(o.h))}${field('Fondo','d',fmtIn(o.d))}</div>` : '')
       + (o.kind === 'cyl' ? `<div class="row two">${field('Radio','r',fmtIn(o.r))}${field('Alto','h',fmtIn(o.h))}</div>` : '')
+      + (o.kind === 'prism' ? `<div class="row two">${field(o.pl === 'h' ? 'Altura' : 'Espesor','h',fmtIn(o.h))}</div><p class="hint" style="margin-top:0">Forma dibujada de ${o.pts.length} lados. Con Empujar (P) mueves la tapa, la base o cualquier lado.</p>` : '')
       + `<div class="row two">${field('Giro (°)','ry',fmtIn((o.ry||0)*180/Math.PI))}</div>`
       + `<div class="f"><label>Color</label></div><div class="sw">${COLORS.map(c => `<button title="${c}" data-c="${c}" style="background:${c}" class="${o.color === c ? 'on' : ''}"></button>`).join('')}</div>`
       + (o.kind === 'mesh' ? `<p class="hint">Resultado de una operación booleana: se mueve, gira y colorea, pero sus medidas ya no se editan.</p>` : '');
@@ -670,7 +860,7 @@ function refreshUI(){
         <p class="hint">A es el primero que seleccionaste. A − B recorta B de A.</p>` : `<p class="hint">Para booleanos selecciona exactamente dos.</p>`)
       + `<div class="sw" style="margin-top:10px">${COLORS.map(c => `<button title="${c}" data-c="${c}" style="background:${c}"></button>`).join('')}</div>`;
   }
-  h += `<div class="list"><h3>Objetos (${doc.objs.length})</h3>${doc.objs.map(o => `<div data-id="${o.id}" class="${sel.includes(o.id) ? 'on' : ''}"><span>${esc(o.name)}</span><small>${o.kind === 'box' ? `${fmt(o.w)}×${fmt(o.d)}×${fmt(o.h)}` : o.kind === 'cyl' ? `⌀${fmt(o.r*2)}×${fmt(o.h)}` : 'sólido'}</small></div>`).join('') || '<p class="empty">Todavía no hay objetos.</p>'}</div>`;
+  h += `<div class="list"><h3>Objetos (${doc.objs.length})</h3>${doc.objs.map(o => `<div data-id="${o.id}" class="${sel.includes(o.id) ? 'on' : ''}"><span>${esc(o.name)}</span><small>${o.kind === 'box' ? `${fmt(o.w)}×${fmt(o.d)}×${fmt(o.h)}` : o.kind === 'cyl' ? `⌀${fmt(o.r*2)}×${fmt(o.h)}` : o.kind === 'prism' ? `${o.pts.length} lados · ${fmt(o.h)}` : 'sólido'}</small></div>`).join('') || '<p class="empty">Todavía no hay objetos.</p>'}</div>`;
   side.innerHTML = h;
 }
 const fmtIn = v => String(Math.round(v*1000)/1000);
@@ -681,7 +871,7 @@ side.addEventListener('change', ev => {
   else {
     const v = parseFloat(ev.target.value.replace(',', '.')); if (!isFinite(v)) { refreshUI(); return; }
     if (k === 'ry') o.ry = r4(v*Math.PI/180);
-    else if (['w','h','d','r'].includes(k)) o[k] = r4(Math.max(v, 0.001));
+    else if (['w','h','d','r'].includes(k)) o[k] = r4(Math.max(v, 0.005));
     else o[k] = r4(v);
   }
   buildObj(o); markSel(); commit(before);
@@ -844,7 +1034,7 @@ function vrInput(dt){
     }
     const b4 = !!(gp.buttons[4] && gp.buttons[4].pressed), b5 = !!(gp.buttons[5] && gp.buttons[5].pressed);
     if (b4 && !u.b4) vrLayout(vr.mode === 'real' ? 'maqueta' : 'real');
-    if (b5 && !u.b5){ if (vt) vrCancelTool(); else if (u.hand === 'left') redo(); else undo(); }
+    if (b5 && !u.b5){ if (vt && vt.stage === 'pen'){ penBack(); if (!pen) vt = null; drawMenu(); } else if (vt) vrCancelTool(); else if (u.hand === 'left') redo(); else undo(); }
     u.b4 = b4; u.b5 = b5;
   }
 }
@@ -867,37 +1057,42 @@ function vrHover(){
 // menú de muñeca: una paleta en la mano izquierda; se elige con el láser de la derecha
 const MENU = [
   { id: 'mover', t: 'Mover' }, { id: 'caja', t: 'Caja' }, { id: 'cil', t: 'Cilindro' }, { id: 'empujar', t: 'Empujar' },
-  { id: 'duplicar', t: 'Duplicar' }, { id: 'borrar', t: 'Borrar' }, { id: 'pintar', t: 'Pintar' }, { id: 'restar', t: 'Restar' },
-  { id: 'unir', t: 'Unir' }, { id: 'undo', t: 'Deshacer', act: true }, { id: 'redo', t: 'Rehacer', act: true }, { id: 'apoyar', t: 'Apoyar', act: true }
+  { id: 'lapiz', t: 'Lápiz' }, { id: 'plano', t: 'Plano', act: true }, { id: 'cerrar', t: 'Cerrar forma', act: true }, { id: 'duplicar', t: 'Duplicar' },
+  { id: 'borrar', t: 'Borrar' }, { id: 'pintar', t: 'Pintar' }, { id: 'restar', t: 'Restar' }, { id: 'unir', t: 'Unir' },
+  { id: 'undo', t: 'Deshacer', act: true }, { id: 'redo', t: 'Rehacer', act: true }, { id: 'apoyar', t: 'Apoyar', act: true }, { id: 'escala', t: 'Escala', act: true }
 ];
 const HINT = {
   mover: 'Gatillo: agarrar y mover una pieza', caja: 'Gatillo en el piso y arrastra; suelta y sube la mano',
   cil: 'Gatillo en el centro y arrastra el radio; suelta y sube', empujar: 'Gatillo en una cara y jala',
   duplicar: 'Gatillo en una pieza: sacas la copia', borrar: 'Gatillo en la pieza que quieres borrar',
-  pintar: 'Gatillo en una pieza · toca Pintar para cambiar color', restar: 'Primero la pieza que se queda', unir: 'Primero una pieza'
+  pintar: 'Gatillo en una pieza · toca Pintar para cambiar color', restar: 'Primero la pieza que se queda', unir: 'Primero una pieza',
+  lapiz: 'Gatillo marca puntos · toca el primero o Cerrar forma · B borra el último'
 };
 Object.assign(vr, { tool: 'mover', gravity: true, paint: 6, hoverCell: -1, boolA: null });
 let vt = null;   // gesto de modelado en curso en VR
-const menuCv = document.createElement('canvas'); menuCv.width = 512; menuCv.height = 448;
+const menuCv = document.createElement('canvas'); menuCv.width = 512; menuCv.height = 560;
 const menuTex = new THREE.CanvasTexture(menuCv); menuTex.colorSpace = THREE.SRGBColorSpace;
-const menuMesh = new THREE.Mesh(new THREE.PlaneGeometry(0.2, 0.175), new THREE.MeshBasicMaterial({ map: menuTex, transparent: true, side: THREE.DoubleSide }));
+const menuMesh = new THREE.Mesh(new THREE.PlaneGeometry(0.2, 0.21875), new THREE.MeshBasicMaterial({ map: menuTex, transparent: true, side: THREE.DoubleSide }));
 menuMesh.position.set(0, 0.075, -0.02); menuMesh.rotation.x = -Math.PI/3.2;
 function drawMenu(){
   const g = menuCv.getContext('2d'); g.clearRect(0, 0, 512, 448);
-  g.fillStyle = 'rgba(36,34,38,0.92)'; g.beginPath(); g.roundRect(0, 0, 512, 448, 28); g.fill();
+  g.fillStyle = 'rgba(36,34,38,0.92)'; g.beginPath(); g.roundRect(0, 0, 512, 560, 28); g.fill();
   MENU.forEach((m, i) => {
     const x = (i % 4) * 124 + 10, y = Math.floor(i / 4) * 112 + 10, on = !m.act && vr.tool === m.id, hv = vr.hoverCell === i;
     g.fillStyle = on ? '#aa165e' : hv ? '#5a2a42' : '#3a373d'; g.beginPath(); g.roundRect(x, y, 116, 102, 16); g.fill();
     g.fillStyle = '#fff'; g.font = '600 25px Inter, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
     let label = m.t;
     if (m.id === 'apoyar') label = vr.gravity ? 'Apoyar: sí' : 'Apoyar: no';
+    if (m.id === 'plano') label = penVertical ? 'Plano: vertical' : 'Plano: auto';
+    if (m.id === 'escala') label = vr.mode === 'real' ? 'Ver maqueta' : 'Ver 1:1';
     g.fillText(label, x + 58, y + (m.id === 'pintar' ? 36 : 51), 108);
     if (m.id === 'pintar'){ g.fillStyle = COLORS[vr.paint]; g.beginPath(); g.arc(x + 58, y + 70, 17, 0, Math.PI*2); g.fill(); g.strokeStyle = '#fff'; g.lineWidth = 3; g.stroke(); }
   });
   let hint = HINT[vr.tool] || '';
   if ((vr.tool === 'restar' || vr.tool === 'unir') && vr.boolA) hint = vr.tool === 'restar' ? 'Ahora la pieza que se recorta' : 'Ahora la segunda pieza';
   if (vt && vt.stage === 'height') hint = 'Sube o baja la mano · gatillo para crear · B cancela';
-  g.fillStyle = '#e8e4ea'; g.font = '500 21px Inter, sans-serif'; g.textAlign = 'center'; g.fillText(hint, 256, 410, 490);
+  if (pen && pen.stage === 'ext') hint = 'Mueve la mano para extruir · gatillo para crear · B regresa';
+  g.fillStyle = '#e8e4ea'; g.font = '500 21px Inter, sans-serif'; g.textAlign = 'center'; g.fillText(hint, 256, 516, 490);
   menuTex.needsUpdate = true;
 }
 function menuHit(c){
@@ -905,9 +1100,9 @@ function menuHit(c){
   rotM.identity().extractRotation(c.matrixWorld);
   xray.ray.origin.setFromMatrixPosition(c.matrixWorld); xray.ray.direction.set(0, 0, -1).applyMatrix4(rotM);
   const h = xray.intersectObject(menuMesh, false)[0]; if (!h || !h.uv) return null;
-  const px = h.uv.x * 512, py = (1 - h.uv.y) * 448;
-  if (py > 346) return { cell: -1, hit: h };
-  const col = Math.min(3, Math.floor((px - 4) / 124)), row = Math.min(2, Math.floor((py - 4) / 112));
+  const px = h.uv.x * 512, py = (1 - h.uv.y) * 560;
+  if (py > 458) return { cell: -1, hit: h };
+  const col = Math.min(3, Math.floor((px - 4) / 124)), row = Math.min(3, Math.floor((py - 4) / 112));
   return { cell: row * 4 + col, hit: h };
 }
 function menuClick(i){
@@ -915,6 +1110,9 @@ function menuClick(i){
   if (m.id === 'undo'){ vrCancelTool(); undo(); }
   else if (m.id === 'redo'){ vrCancelTool(); redo(); }
   else if (m.id === 'apoyar') vr.gravity = !vr.gravity;
+  else if (m.id === 'plano') toggleVPlane();
+  else if (m.id === 'escala') vrLayout(vr.mode === 'real' ? 'maqueta' : 'real');
+  else if (m.id === 'cerrar'){ if (pen && pen.stage === 'draw' && vt && penClose()) vt.hand0 = handModel(vt.c); }
   else if (m.id === 'pintar' && vr.tool === 'pintar') vr.paint = (vr.paint + 1) % COLORS.length;
   else { vrCancelTool(); vr.tool = m.id; vr.boolA = null; }
   drawMenu();
@@ -955,12 +1153,8 @@ function startDraw(c){
 }
 function startPush(c){
   const hit = vrPick(c); if (!hit) return;
-  const o = find(hit.object.userData.id); if (!o || o.kind === 'mesh') return;
-  const ln = hit.face.normal; const ax = Math.abs(ln.x) > 0.9 ? 'x' : Math.abs(ln.y) > 0.9 ? 'y' : Math.abs(ln.z) > 0.9 ? 'z' : null;
-  if (!ax || (o.kind === 'cyl' && ax !== 'y')) return;
-  const sign = Math.sign(ln[ax]), lnr = new THREE.Vector3(); lnr[ax] = sign;
-  const n = lnr.applyAxisAngle(Y, o.ry || 0);
-  st = { mode: 'pushDrag', id: o.id, ax, sign, n, before: snapshot(), orig: { ...o }, dist: 0 };
+  const o = find(hit.object.userData.id); const fi = o && faceInfo(o, hit); if (!fi || fi.err) return;
+  st = { mode: 'pushDrag', id: o.id, ...fi, before: snapshot(), orig: clone(o), dist: 0 };
   vt = { tool: 'empujar', c, stage: 'push', hand0: handModel(c) };
   sel = [o.id]; markSel();
 }
@@ -976,9 +1170,15 @@ function vrToolFrame(){
     vt.h = Math.max(step() || 0.01, sn(handModel(c).y - vt.hand0));
     if (vt.tool === 'caja'){ vt.spec.h = vt.h; previewBox(vt.spec); showMeasure(`${m2(vt.spec.w)} × ${m2(vt.spec.d)} × ${m2(vt.h)}`, c); }
     else { previewCyl(vt.a, vt.r, vt.h); showMeasure(`⌀ ${m2(vt.r*2)} × ${m2(vt.h)}`, c); }
+  } else if (vt.stage === 'pen'){
+    if (!pen){ vt = null; return; }
+    if (pen.stage === 'draw'){ const len = penHover(modelRay(c), 0.03 / world.scale.x); if (len !== null) showMeasure(pen.close ? 'Cerrar' : m2(len), c); }
+    else { const h = penSetH(handModel(c).sub(vt.hand0).dot(pen.f.N)); showMeasure((pen.pl === 'h' ? 'Altura ' : 'Espesor ') + m2(h), c); }
   } else if (vt.stage === 'push' && st){
     const d = sn(handModel(c).sub(vt.hand0).dot(st.n)); pushTo(d);
-    const o = find(st.id); if (o){ const k = st.ax === 'x' ? 'w' : st.ax === 'z' ? 'd' : 'h'; showMeasure((d >= 0 ? '+' : '') + m2(d) + ' → ' + m2(o[k]), c); }
+    const o = find(st.id);
+    if (o && o.kind === 'prism') showMeasure((d >= 0 ? '+' : '') + m2(d) + (st.face === 'cap' ? ' → ' + m2(o.h) : ''), c);
+    else if (o){ const k = st.ax === 'x' ? 'w' : st.ax === 'z' ? 'd' : 'h'; showMeasure((d >= 0 ? '+' : '') + m2(d) + ' → ' + m2(o[k]), c); }
   }
 }
 function endBase(){
@@ -993,6 +1193,7 @@ function finishVRShape(){
 }
 function endPush(){ if (st && st.dist) commit(st.before); st = null; vt = null; measure.visible = false; }
 function vrCancelTool(){
+  if (pen) penCancel();
   if (vt && vt.stage === 'push' && st){ const o = find(st.id); if (o){ Object.assign(o, st.orig); buildObj(o); markSel(); } st = null; }
   vt = null; ghost.visible = false; measure.visible = false; drawMenu();
 }
@@ -1022,6 +1223,17 @@ function vrTrigger(c, down){
     const mh = menuHit(c);
     if (mh){ c.userData.menuPress = true; if (mh.cell >= 0) menuClick(mh.cell); return; }
     if (vt && vt.stage === 'height'){ finishVRShape(); return; }
+    if (vr.tool === 'lapiz'){
+      if (pen && vt && vt.stage === 'pen'){
+        if (pen.stage === 'ext'){ penFinish(); vt = null; drawMenu(); return; }
+        vt.c = c; if (penAdd()){ vt.hand0 = handModel(c); } drawMenu(); return;
+      }
+      const hit = vrPick(c); let p = null, n = null;
+      if (hit){ const o = find(hit.object.userData.id); p = hit.point.clone().applyMatrix4(toModel()); n = hit.face.normal.clone().applyAxisAngle(Y, (o && o.ry) || 0); }
+      else p = modelRay(c).intersectPlane(new THREE.Plane(Y, 0), new THREE.Vector3());
+      if (!p) return;
+      penBegin(p, n, headFrame().f); vt = { tool: 'lapiz', c, stage: 'pen' }; drawMenu(); return;
+    }
     if (vt) return;
     const t = vr.tool;
     if (t === 'mover') return vrGrab(c);
@@ -1045,7 +1257,7 @@ function vrTrigger(c, down){
   }
 }
 drawMenu();
-if (/debug/.test(location.hash)) window.__ilustre = { vr, menuMesh, ctrls, THREE, get doc(){ return doc; } };   // solo para pruebas
+if (/debug/.test(location.hash)) window.__ilustre = { vr, menuMesh, ctrls, THREE, camera, renderer, get doc(){ return doc; }, get pen(){ return pen; } };   // solo para pruebas
 const vrLabel = () => $('bVR').lastChild;
 renderer.xr.addEventListener('sessionstart', () => {
   cancel(); sun.castShadow = false; vrLabel().nodeValue = 'Salir de VR'; vr.needLayout = 4; themeColors(); drawMenu();
@@ -1080,11 +1292,12 @@ let myName = ''; try { myName = localStorage.getItem('ilustre-nombre') || ''; } 
 let myCursor = null;
 renderer.domElement.addEventListener('pointerleave', () => { myCursor = null; });
 function validObj(o){
-  if (!o || typeof o.id !== 'string' || !['box', 'cyl', 'mesh'].includes(o.kind)) return false;
+  if (!o || typeof o.id !== 'string' || !['box', 'cyl', 'mesh', 'prism'].includes(o.kind)) return false;
   for (const k of ['x', 'y', 'z']) if (!isFinite(o[k])) return false;
   if (o.kind === 'box' && !(o.w > 0 && o.h > 0 && o.d > 0)) return false;
   if (o.kind === 'cyl' && !(o.r > 0 && o.h > 0)) return false;
   if (o.kind === 'mesh' && !(Array.isArray(o.p) && o.p.length % 9 === 0 && o.p.length < 3e6)) return false;
+  if (o.kind === 'prism' && !(['h', 'v'].includes(o.pl) && o.h > 0 && Array.isArray(o.pts) && o.pts.length >= 3 && o.pts.length <= 500 && o.pts.every(q => Array.isArray(q) && q.length === 2 && isFinite(q[0]) && isFinite(q[1])))) return false;
   if (typeof o.color !== 'string' || !/^#[0-9a-f]{6}$/i.test(o.color)) o.color = '#f4f2ef';
   o.name = String(o.name || 'Objeto').slice(0, 60);
   return true;
