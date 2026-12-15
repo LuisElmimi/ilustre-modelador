@@ -1455,13 +1455,48 @@ function onNetMsg(d, from){
       doc = { v: 1, objs, dead: {} };
       for (const [id, v] of Object.entries(dead)) if (Array.isArray(v)) doc.dead[id] = v;
       [...objs.map(o => o._v), ...Object.values(doc.dead)].forEach(v => { if (v) clock = Math.max(clock, +v[0] || 0); });
-      undoS = []; redoS = []; sel = []; cancel(); rebuildAll(); save(); refreshUI(); fit();
+      undoS = []; redoS = []; sel = []; cancel(); rebuildAll(); setOrigen(sala.code); save(); refreshUI(); fit();
       toast('Te uniste a la sala: ya ves el modelo compartido');
     } else {
       d.objs.forEach(remotePut); for (const [id, v] of Object.entries(dead)) remoteDel(id, v);
     }
     renderCollab();
   }
+}
+/* --- respaldos: tu modelo antes de unirte a una sala ---
+   De cada sala se guarda solo la última copia, para que recargar la página no pise tus modelos propios. */
+const BK = STORE + '-respaldos', ORIGEN = STORE + '-sala', BK_MAX = 3;
+let origen = null; try { origen = localStorage.getItem(ORIGEN); } catch(e){}   // sala de la que viene el modelo abierto, o null si es propio
+function setOrigen(code){ origen = code; try { code ? localStorage.setItem(ORIGEN, code) : localStorage.removeItem(ORIGEN); } catch(e){} }
+function backups(){
+  try {
+    const l = JSON.parse(localStorage.getItem(BK) || 'null');
+    if (Array.isArray(l)) return l.filter(b => b && b.doc && Array.isArray(b.doc.objs));
+    const old = JSON.parse(localStorage.getItem(STORE + '-respaldo') || 'null');   // respaldo único de versiones anteriores
+    if (old && Array.isArray(old.objs) && old.objs.length) return [{ t: 0, sala: null, doc: old }];
+  } catch(e){}
+  return [];
+}
+function backupDoc(){
+  if (!doc.objs.length) return true;
+  const same = JSON.stringify(doc.objs);
+  const prev = backups().filter(b => origen ? b.sala !== origen : b.sala || JSON.stringify(b.doc.objs) !== same);
+  let own = 0, rooms = 0;
+  const l = [{ t: Date.now(), sala: origen, doc: clone(doc) }, ...prev].filter(b => b.sala ? ++rooms <= BK_MAX : ++own <= BK_MAX);
+  try { localStorage.setItem(BK, JSON.stringify(l)); localStorage.removeItem(STORE + '-respaldo'); return true; }
+  catch(e){ return false; }   // sin espacio: se conservan los respaldos que ya había
+}
+function restoreBackup(i){
+  const b = backups()[i]; if (!b || net) return;
+  const before = snapshot();
+  cancel(); doc = { v: 1, objs: clone(b.doc.objs).filter(validObj), dead: doc.dead || {} };
+  sel = []; rebuildAll(); commit(before); fit(); $('collab').hidden = true;
+  toast('Modelo recuperado · Ctrl+Z para volver al anterior');
+}
+function backupList(){
+  const l = backups(); if (!l.length) return '';
+  const when = t => t ? new Date(t).toLocaleString('es-MX', { dateStyle: 'medium', timeStyle: 'short' }) : 'Respaldo anterior';
+  return `<div class="or">modelos respaldados</div><ul class="ppl">${l.map((b, i) => `<li><span>${when(b.t)}<br><small style="margin:0">${b.sala ? 'De la sala ' + esc(b.sala) : 'Tu modelo'} · ${b.doc.objs.length} ${b.doc.objs.length === 1 ? 'pieza' : 'piezas'}</small></span><button class="sec" style="margin-left:auto" data-bk="${i}">Recuperar</button></li>`).join('')}</ul>`;
 }
 function newCode(){ const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let c = ''; for (let i = 0; i < 5; i++) c += A[Math.floor(Math.random() * A.length)]; return c; }
 async function joinSala(code, creating){
@@ -1474,9 +1509,9 @@ async function joinSala(code, creating){
   catch(e){ net = null; sala.code = null; sala.state = 'off'; renderCollab(); toast('No se pudo cargar la conexión. Revisa tu internet.'); return; }
   sala.state = 'on'; sala.waiting = !creating;
   if (sala.waiting){
-    try { localStorage.setItem(STORE + '-respaldo', JSON.stringify(doc)); } catch(e){}
-    sala.timer = setTimeout(() => { if (sala.waiting){ sala.waiting = false; renderCollab(); toast('Aún no hay nadie más en la sala. Tu modelo se compartirá cuando alguien entre.'); } }, 12000);
-  }
+    if (!backupDoc()) toast('No hubo espacio para respaldar tu modelo en este navegador');
+    sala.timer = setTimeout(() => { if (sala.waiting){ sala.waiting = false; setOrigen(code); renderCollab(); toast('Aún no hay nadie más en la sala. Tu modelo se compartirá cuando alguien entre.'); } }, 12000);
+  } else setOrigen(code);
   net.on.msg = onNetMsg;
   net.on.join = id => { if (!sala.waiting) net.send({ k: 'state', objs: doc.objs, dead: doc.dead }, id); lastP = ''; sendPresence(true); toast('Alguien entró a la sala'); renderCollab(); };
   net.on.leave = id => { const p = peers.get(id); dropPeer(id); renderCollab(); if (p) toast((p.name || 'Alguien') + ' salió de la sala'); };
@@ -1484,7 +1519,7 @@ async function joinSala(code, creating){
   renderCollab();
 }
 function leaveSala(){
-  if (net) net.leave(); net = null;
+  if (net) net.leave(); net = null; setOrigen(null);   // al salir, la copia local pasa a ser tuya
   [...peers.keys()].forEach(dropPeer);
   clearTimeout(sala.timer); Object.assign(sala, { code: null, state: 'off', waiting: false });
   history.replaceState(null, '', location.pathname + location.search + (isLocal() ? '#local' : ''));
@@ -1508,7 +1543,8 @@ function renderCollab(){
       <button class="pri" id="cCreate">Crear sala nueva</button>
       <div class="or">o únete con un código</div>
       <div class="joinrow"><input id="cCode" maxlength="8" placeholder="CÓDIGO" aria-label="Código de sala"><button class="sec" id="cJoin">Unirme</button></div>
-      <p style="margin-top:12px;font-size:12px">Al unirte verás el modelo de la sala; el tuyo queda respaldado en este navegador.</p>`;
+      <p style="margin-top:12px;font-size:12px">Al unirte verás el modelo de la sala; el tuyo queda respaldado en este navegador.</p>
+      ${backupList()}`;
     return;
   }
   const status = sala.state === 'conectando' ? 'Conectando…' : sala.waiting ? 'Buscando a las demás personas de la sala…' : n ? 'Conectado' : 'Esperando a que alguien entre';
@@ -1525,7 +1561,8 @@ $('collabX').onclick = () => { $('collab').hidden = true; };
 $('collab').addEventListener('click', ev => {
   if (ev.target.id === 'collab') $('collab').hidden = true;
   const id = ev.target.id;
-  if (id === 'cCreate') joinSala(newCode(), true);
+  if (ev.target.dataset.bk) restoreBackup(+ev.target.dataset.bk);
+  else if (id === 'cCreate') joinSala(newCode(), true);
   else if (id === 'cJoin') joinSala($('cCode').value, false);
   else if (id === 'cLeave') leaveSala();
   else if (id === 'cCopy'){
@@ -1555,7 +1592,8 @@ doc.objs.forEach(o => { if (o._v) clock = Math.max(clock, o._v[0] || 0); });
 rebuildAll(); refreshUI(); setTool('select'); fit();
 $('load').remove();
 renderCollab();
-{ const m = location.hash.match(/sala=([A-Za-z0-9]{4,8})/); if (m && !inClaude) joinSala(m[1], false); }
+{ const m = location.hash.match(/sala=([A-Za-z0-9]{4,8})/); if (origen && (!m || m[1].toUpperCase() !== origen)) setOrigen(null);   // se abrió fuera de la sala: es tu copia
+  if (m && !inClaude) joinSala(m[1], false); }
 
 let last = 0;
 renderer.setAnimationLoop(t => {
