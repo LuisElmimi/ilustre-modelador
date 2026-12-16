@@ -36,7 +36,7 @@ Escribe medidas en el campo **Medida** (por ejemplo `4x3` y luego `2.7`). Con el
 - Cada objeto lleva un reloj; si dos personas editan lo mismo, gana el cambio más reciente.
 - *Deshacer* solo deshace tus propios cambios, nunca los de otra persona.
 - La sala no tiene servidor: el modelo vive en los navegadores. Si todos salen, cada quien conserva su copia local; para retomar, alguien crea la sala de nuevo con su modelo.
-- Al unirte a una sala, tu modelo anterior queda respaldado en el navegador (`ilustre-modelador-v1-respaldo`).
+- Al unirte a una sala, tu modelo anterior queda respaldado en el navegador. Para recuperarlo: sal de la sala y en *Colaborar* → *Modelos respaldados* pulsa *Recuperar*. Se guardan hasta 3 modelos propios y la última copia de hasta 3 salas.
 
 ## Técnico
 `index.html` + `vendor/trystero.js` (Trystero 0.27.0 empaquetado). three.js, WebXR, three-bvh-csg y fflate desde CDN. Sin servidor ni compilación.
