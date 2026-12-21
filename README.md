@@ -4,40 +4,60 @@ Modelador 3D por masas de **Ilustre Studio**, para PC y realidad virtual (Meta Q
 
 **Abrir:** https://luiselmimi.github.io/ilustre-modelador/
 
-## Estado
-- **Fase 1 · PC (lista):** cajas, cilindros, empujar/jalar caras, booleanos (unir, restar, intersecar), rejilla, medidas en metros, deshacer, guardar/abrir proyecto (.json) y exportar GLB.
-- **Fase 2 · VR (probada en Quest):** botón *Entrar en VR* con WebXR.
-- **Fase 2B · Modelar en VR (en prueba):** menú en la muñeca izquierda con Mover, Caja, Cilindro, Empujar, Duplicar, Borrar, Pintar, Restar, Unir, Deshacer, Rehacer y Apoyar; medidas flotantes junto a la mano.
-- **Fase 2C · Dibujar y extruir (en prueba):** herramienta *Lápiz* (PC: `L`, VR: menú) para dibujar contornos sobre el piso, encima de piezas o sobre paredes (y en plano vertical con `H` / *Plano*), extruirlos y empujar su tapa, base o cualquier lado.
-- **Fase 3 · Colaboración en vivo (en prueba):** botón *Colaborar* → crear sala y compartir el enlace. Cada quien ve el modelo, los cambios, el cursor y la selección de los demás, en PC o en VR.
-- **Fase 4 · Versión pública:** pendiente.
+## Qué hace
+- **Dibujar:** cajas, cilindros y contornos con el lápiz (sobre el piso, encima de piezas, sobre paredes o en un plano vertical), con medidas escritas.
+- **Empujar o jalar** cualquier cara de cajas, cilindros y formas dibujadas.
+- **Quitar y poner:** unir, restar e intersecar dos o más piezas; el lápiz recorta la pieza cuando se extruye hacia adentro (un vano en un muro se hace dibujando y empujando).
+- **Cortar con un plano:** partir piezas en dos o quitar un lado. **Sección de vista:** corta lo que se ve sin tocar las piezas.
+- **Ordenar:** grupos, ocultar, aislar, lista de piezas, imán a esquinas, centros y caras de otras piezas.
+- **Ver:** vistas (planta, frente, lados, 3D), estilos (sombreado, rayos X, solo aristas), sombras, rejilla y ejes.
+- **Unidades:** metros, centímetros, milímetros, pies o pulgadas.
+- **VR:** maqueta sobre pedestal o escala real 1:1, con menú en la muñeca para modelar dentro del visor.
+- **Colaborar:** salas con enlace; cada quien ve los cambios, el cursor y la selección de los demás, en PC o en VR.
+- **Archivos:** guardado automático en el navegador, proyecto `.json` y exportación a GLB.
+
+## Menús
+- **Archivo:** nuevo, abrir, guardar proyecto, exportar GLB.
+- **Vista:** vistas, estilo, sombras, rejilla, ejes, sección, piezas ocultas.
+- **Controles:** estilo de navegación con el ratón (Ilustre, SketchUp/Blender, Revit, Maya/Unreal), flechas de la selección, unidades, imán, comportamiento del lápiz sobre una pieza y opciones del visor (mano del menú, giro, velocidad).
+- **Atajos:** lista completa de teclas y controles del visor.
+
+## Atajos en PC
+`V` seleccionar · `B` caja · `C` cilindro · `L` lápiz · `H` plano vertical · `P` empujar/jalar · `W` flechas para mover · `E` girar · `Q` sin flechas · `R` girar 90° · `F` encuadrar · `Supr` borrar · `Ctrl+Z` / `Ctrl+Y` · `Ctrl+D` duplicar · `Ctrl+A` todo · `Ctrl+G` agrupar · `Ctrl+Mayús+G` desagrupar · `I` aislar · `O` ocultar · `Mayús+O` mostrar todo · `?` atajos.
+
+Escribe medidas en el campo **Medida**, en la unidad elegida (por ejemplo `4x3` y luego `2.7`). Con el lápiz: escribe el largo de cada tramo; `Enter` cierra la forma; `Retroceso` borra el último punto; una altura negativa extruye hacia adentro. `Alt` suelta el imán un momento.
 
 ## Controles en VR (Quest)
 | Control | Acción |
 |---|---|
-| Láser derecho al menú de la muñeca izquierda + gatillo | Elegir herramienta |
-| Gatillo | Usar la herramienta (por defecto: agarrar y mover) |
+| Láser al menú de la muñeca + gatillo | Elegir herramienta |
+| Gatillo | Usar la herramienta (por defecto: agarrar y mover; mueve el grupo completo) |
 | Caja / Cilindro | Gatillo en el piso o encima de una pieza, arrastra la base, suelta, sube la mano y gatillo para crear |
 | Empujar | Gatillo en una cara y jala la mano |
 | Lápiz | Gatillo marca puntos; toca el primero o *Cerrar forma*; mueve la mano para extruir y gatillo para crear |
 | Grip (una mano) | Arrastrar y girar toda la maqueta |
 | Grip (dos manos) | Escalar la maqueta |
 | A / X | Cambiar entre maqueta y escala real 1:1 |
-| Stick izquierdo | Caminar |
-| Stick derecho | Girar 30° |
-| B / Y | Deshacer / rehacer (B cancela si estás dibujando) |
-
-## Atajos en PC
-`V` seleccionar · `B` caja · `C` cilindro · `L` lápiz · `H` plano vertical · `P` empujar/jalar · `R` girar 90° · `F` encuadrar · `Supr` borrar · `Ctrl+Z` / `Ctrl+Y` · `Ctrl+D` duplicar.
-Escribe medidas en el campo **Medida** (por ejemplo `4x3` y luego `2.7`). Con el lápiz: escribe el largo de cada tramo; `Enter` cierra la forma; `Retroceso` borra el último punto; una altura negativa extruye hacia adentro (útil para vanos).
+| Stick de la mano del menú | Caminar |
+| Stick de la otra mano | Girar (30°, 45° o suave) |
+| B / Y | Deshacer / rehacer (B cancela o borra el último punto) |
 
 ## Colaboración: cómo funciona
 - Conexión directa entre navegadores (WebRTC) con [Trystero](https://github.com/dmotz/trystero); para encontrarse usa relés públicos de Nostr. No hay servidor propio ni costo.
 - Si una red bloquea la conexión directa, hace falta un servidor intermedio (TURN). Crea una cuenta en [Metered](https://www.metered.ca/), copia la dirección de credenciales (`https://TU-APP.metered.live/api/v1/turn/credentials?apiKey=…`) y pégala en *Colaborar* → *¿Tu red bloquea las salas?*. Lleva una clave: se guarda solo en ese navegador y no debe subirse al repositorio.
-- Cada objeto lleva un reloj; si dos personas editan lo mismo, gana el cambio más reciente.
-- *Deshacer* solo deshace tus propios cambios, nunca los de otra persona.
-- La sala no tiene servidor: el modelo vive en los navegadores. Si todos salen, cada quien conserva su copia local; para retomar, alguien crea la sala de nuevo con su modelo.
-- Al unirte a una sala, tu modelo anterior queda respaldado en el navegador. Para recuperarlo: sal de la sala y en *Colaborar* → *Modelos respaldados* pulsa *Recuperar*. Se guardan hasta 3 modelos propios y la última copia de hasta 3 salas.
+- *Colaborar* → **Probar mi red** dice si este equipo permite la conexión directa y si el servidor intermedio responde.
+- Cada pieza lleva un reloj; si dos personas editan lo mismo, gana el cambio más reciente. *Deshacer* solo deshace tus propios cambios.
+- **Mensajes ligeros:** mover o girar manda solo la posición, no la geometría.
+- **Reparación automática:** cada pocos segundos las personas comparan un resumen de versiones y se mandan lo que a alguien le falte.
+- **Reenvío:** lo que llega se reenvía a los demás, así que si dos personas no logran conectarse entre sí, se ven a través de una tercera.
+- **Reconexión:** al recuperar internet, con *Reconectar* o al recargar dentro de la misma sala, tu copia se fusiona con la de los demás en vez de reemplazarse.
+- La sala no tiene servidor: el modelo vive en los navegadores. Si todos salen, cada quien conserva su copia; *Volver a la sala…* la reabre con el mismo código.
+- Al unirte a una sala distinta, tu modelo anterior queda respaldado en el navegador (*Colaborar* → *Modelos respaldados*). Se guardan hasta 3 modelos propios y la última copia de hasta 3 salas.
 
 ## Técnico
-`index.html` + `vendor/trystero.js` (Trystero 0.27.0 empaquetado). three.js, WebXR, three-bvh-csg y fflate desde CDN. Sin servidor ni compilación.
+`index.html` + `vendor/trystero.js` (Trystero 0.27.0 empaquetado). three.js 0.160 (OrbitControls, TransformControls, WebXR), three-bvh-csg y fflate desde CDN. Sin servidor ni compilación.
+
+- Modelo: lista plana de piezas (`box`, `cyl`, `prism`, `mesh`) con `id`, posición, giro, color y, si aplica, grupo `g`.
+- Cambios: instantáneas superficiales por gesto; los arreglos (`p`, `pts`) nunca se modifican en sitio.
+- Dibujo: solo se redibuja mientras algo cambia (en VR siempre).
+- Pruebas manuales: `#debug` expone `window.__ilustre`; `#local` usa un canal local entre pestañas en vez de WebRTC (`#store=`, `#me=` y `#block=` separan pestañas y simulan enlaces bloqueados).
