@@ -33,6 +33,7 @@ Escribe medidas en el campo **Medida** (por ejemplo `4x3` y luego `2.7`). Con el
 
 ## Colaboración: cómo funciona
 - Conexión directa entre navegadores (WebRTC) con [Trystero](https://github.com/dmotz/trystero); para encontrarse usa relés públicos de Nostr. No hay servidor propio ni costo.
+- Si una red bloquea la conexión directa, hace falta un servidor intermedio (TURN). Crea una cuenta en [Metered](https://www.metered.ca/), copia la dirección de credenciales (`https://TU-APP.metered.live/api/v1/turn/credentials?apiKey=…`) y pégala en *Colaborar* → *¿Tu red bloquea las salas?*. Lleva una clave: se guarda solo en ese navegador y no debe subirse al repositorio.
 - Cada objeto lleva un reloj; si dos personas editan lo mismo, gana el cambio más reciente.
 - *Deshacer* solo deshace tus propios cambios, nunca los de otra persona.
 - La sala no tiene servidor: el modelo vive en los navegadores. Si todos salen, cada quien conserva su copia local; para retomar, alguien crea la sala de nuevo con su modelo.

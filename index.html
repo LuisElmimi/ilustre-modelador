@@ -1400,15 +1400,38 @@ function sendPresence(force){
 }
 /* --- transporte: WebRTC entre navegadores (Trystero) o, para pruebas en una PC, BroadcastChannel --- */
 // Servidor intermedio (TURN) para redes que bloquean la conexión directa. Open Relay de Metered: 20 GB/mes gratis.
-const TURN_API = '';   // p. ej. 'https://TU-APP.metered.live/api/v1/turn/credentials?apiKey=TU_CLAVE'
-async function turnServers(){
-  if (!TURN_API) return null;
+// La dirección lleva una clave, así que no va en el código (esta página es pública): cada quien la pega en Colaborar y se queda en su navegador.
+const TURN_KEY = STORE + '-turn';
+let turnApi = ''; try { turnApi = turnUrl(localStorage.getItem(TURN_KEY)); } catch(e){}
+function turnUrl(txt){   // acepta la dirección sola o el ejemplo de código completo que da Metered
+  const m = String(txt || '').match(/https:\/\/[a-z0-9-]+\.metered\.live\/api\/v1\/turn\/credentials\?apiKey=[\w-]+/i);
+  return m ? m[0] : '';
+}
+async function turnServers(url = turnApi){
+  if (!url) return null;
+  const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 6000);
   try {
-    const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 6000);
-    const r = await fetch(TURN_API, { signal: ctl.signal }); clearTimeout(t);
-    const list = await r.json();
+    const r = await fetch(url, { signal: ctl.signal }), list = r.ok ? await r.json() : null;
     return Array.isArray(list) ? list.filter(x => x && x.urls).map(x => ({ urls: x.urls, username: x.username, credential: x.credential })) : null;
-  } catch(e){ return null; }
+  } catch(e){ return null; } finally { clearTimeout(t); }
+}
+const hasTurn = l => !!l && l.some(x => [].concat(x.urls).some(u => /^turns?:/i.test(u)));
+async function saveTurn(){
+  const url = turnUrl($('cTurn').value), btn = $('cTurnSave');
+  if (!url){ toast('Pega la dirección completa de Metered: empieza con https:// y termina con tu clave'); return; }
+  btn.disabled = true; btn.textContent = 'Probando…';
+  const ok = hasTurn(await turnServers(url));
+  if (!ok){ btn.disabled = false; btn.textContent = 'Guardar'; toast('Metered no respondió con esa dirección. Revisa la clave y tu internet.'); return; }
+  turnApi = url;
+  try { localStorage.setItem(TURN_KEY, url); toast('Listo: las salas usarán el servidor intermedio cuando haga falta'); }
+  catch(e){ toast('Funciona, pero este navegador no la pudo guardar: tendrás que pegarla de nuevo al recargar'); }
+  if (!sala.code) renderCollab();
+}
+function turnField(){
+  return `<details style="margin-top:12px;font-size:13px"><summary style="cursor:pointer">¿Tu red bloquea las salas? ${turnApi ? '· Servidor intermedio activo' : ''}</summary>
+    ${turnApi ? '<p style="margin-top:8px">Este navegador ya usa tu servidor intermedio de Metered.</p><button class="sec" id="cTurnDel" style="width:100%">Quitar</button>'
+      : `<p style="margin-top:8px">Pega la dirección de credenciales de tu cuenta de Metered. Lleva tu clave: se guarda solo en este navegador.</p>
+    <div class="joinrow"><input id="cTurn" type="password" autocomplete="off" placeholder="https://…metered.live/…" aria-label="Dirección de credenciales de Metered" style="text-transform:none;letter-spacing:0;font-size:13px"><button class="sec" id="cTurnSave">Guardar</button></div>`}</details>`;
 }
 async function trysteroNet(code){
   const [{ joinRoom }, turn] = await Promise.all([import('trystero'), turnServers()]);
@@ -1422,7 +1445,7 @@ async function trysteroNet(code){
   r.onPeerLeave(ctx => on.leave(ctx.peerId));
   r.onError(e => {
     const m = String(e && (e.message || e.code) || '');
-    if (/TURN|after exchanging SDP|ICE/i.test(m)) toast(turn && turn.length ? 'No se pudo conectar con la otra persona ni con el servidor intermedio. Intenten de nuevo o cambien de red.' : 'Se encontraron pero sus redes bloquean la conexión directa. Falta configurar el servidor intermedio (TURN).');
+    if (/TURN|after exchanging SDP|ICE/i.test(m)) toast(hasTurn(turn) ? 'No se pudo conectar con la otra persona ni con el servidor intermedio. Intenten de nuevo o cambien de red.' : 'Se encontraron pero sus redes bloquean la conexión directa. Salgan de la sala y abran Colaborar → «¿Tu red bloquea las salas?».');
     else toast('Conexión: ' + (m || 'error'));
     console.warn(e);
   });
@@ -1544,6 +1567,7 @@ function renderCollab(){
       <div class="or">o únete con un código</div>
       <div class="joinrow"><input id="cCode" maxlength="8" placeholder="CÓDIGO" aria-label="Código de sala"><button class="sec" id="cJoin">Unirme</button></div>
       <p style="margin-top:12px;font-size:12px">Al unirte verás el modelo de la sala; el tuyo queda respaldado en este navegador.</p>
+      ${turnField()}
       ${backupList()}`;
     return;
   }
@@ -1565,6 +1589,8 @@ $('collab').addEventListener('click', ev => {
   else if (id === 'cCreate') joinSala(newCode(), true);
   else if (id === 'cJoin') joinSala($('cCode').value, false);
   else if (id === 'cLeave') leaveSala();
+  else if (id === 'cTurnSave') saveTurn();
+  else if (id === 'cTurnDel'){ turnApi = ''; try { localStorage.removeItem(TURN_KEY); } catch(e){} renderCollab(); toast('Servidor intermedio quitado de este navegador'); }
   else if (id === 'cCopy'){
     const inp = $('cLink');
     (navigator.clipboard ? navigator.clipboard.writeText(inp.value) : Promise.reject()).then(() => toast('Enlace copiado'), () => { inp.select(); toast('Selecciona y copia el enlace'); });
