@@ -860,7 +860,7 @@ function refreshUI(){
         <p class="hint">A es el primero que seleccionaste. A − B recorta B de A.</p>` : `<p class="hint">Para booleanos selecciona exactamente dos.</p>`)
       + `<div class="sw" style="margin-top:10px">${COLORS.map(c => `<button title="${c}" data-c="${c}" style="background:${c}"></button>`).join('')}</div>`;
   }
-  h += `<div class="list"><h3>Objetos (${doc.objs.length})</h3>${doc.objs.map(o => `<div data-id="${o.id}" class="${sel.includes(o.id) ? 'on' : ''}"><span>${esc(o.name)}</span><small>${o.kind === 'box' ? `${fmt(o.w)}×${fmt(o.d)}×${fmt(o.h)}` : o.kind === 'cyl' ? `⌀${fmt(o.r*2)}×${fmt(o.h)}` : o.kind === 'prism' ? `${o.pts.length} lados · ${fmt(o.h)}` : 'sólido'}</small></div>`).join('') || '<p class="empty">Todavía no hay objetos.</p>'}</div>`;
+  h += `<div class="list"><h3>Objetos (${doc.objs.length})</h3>${doc.objs.map(o => `<div data-id="${esc(o.id)}" class="${sel.includes(o.id) ? 'on' : ''}"><span>${esc(o.name)}</span><small>${o.kind === 'box' ? `${fmt(o.w)}×${fmt(o.d)}×${fmt(o.h)}` : o.kind === 'cyl' ? `⌀${fmt(o.r*2)}×${fmt(o.h)}` : o.kind === 'prism' ? `${o.pts.length} lados · ${fmt(o.h)}` : 'sólido'}</small></div>`).join('') || '<p class="empty">Todavía no hay objetos.</p>'}</div>`;
   side.innerHTML = h;
 }
 const fmtIn = v => String(Math.round(v*1000)/1000);
