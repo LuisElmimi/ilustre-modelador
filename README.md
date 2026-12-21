@@ -1,6 +1,6 @@
-# Ilustre Modelador 3D
+# T-mod
 
-Modelador 3D por masas de **Ilustre Studio**, para PC y realidad virtual (Meta Quest), pensado para trabajar en equipo.
+*Team modeling* de **Ilustre Studio**: modelador 3D por masas para PC y realidad virtual (Meta Quest), pensado para trabajar en equipo. (Antes: Ilustre Modelador 3D; el repositorio y el enlace conservan el nombre anterior.)
 
 **Abrir:** https://luiselmimi.github.io/ilustre-modelador/
 
@@ -12,7 +12,7 @@ Modelador 3D por masas de **Ilustre Studio**, para PC y realidad virtual (Meta Q
 - **Ordenar:** grupos, ocultar, aislar, lista de piezas, imán a esquinas, centros y caras de otras piezas.
 - **Ver:** vistas (planta, frente, lados, 3D), estilos (sombreado, rayos X, solo aristas), sombras, rejilla y ejes.
 - **Unidades:** metros, centímetros, milímetros, pies o pulgadas.
-- **VR:** maqueta sobre pedestal o escala real 1:1, con menú en la muñeca para modelar dentro del visor.
+- **VR:** maqueta sobre pedestal o escala real 1:1, con menú de pestañas en la muñeca. Dentro del visor se puede dibujar, empujar, seleccionar varias piezas, unir, restar, intersecar, cortar, agrupar, ocultar y mover la sección.
 - **Colaborar:** salas con enlace; cada quien ve los cambios, el cursor y la selección de los demás, en PC o en VR.
 - **Archivos:** guardado automático en el navegador, proyecto `.json` y exportación a GLB.
 
@@ -30,11 +30,14 @@ Escribe medidas en el campo **Medida**, en la unidad elegida (por ejemplo `4x3` 
 ## Controles en VR (Quest)
 | Control | Acción |
 |---|---|
-| Láser al menú de la muñeca + gatillo | Elegir herramienta |
+| Láser al menú de la muñeca + gatillo | Elegir pestaña (*Crear*, *Editar*, *Ver*, *Ajustes*) y herramienta; *Mover*, *Seleccionar*, *Deshacer* y *Rehacer* siempre están a la mano |
 | Gatillo | Usar la herramienta (por defecto: agarrar y mover; mueve el grupo completo) |
 | Caja / Cilindro | Gatillo en el piso o encima de una pieza, arrastra la base, suelta, sube la mano y gatillo para crear |
 | Empujar | Gatillo en una cara y jala la mano |
 | Lápiz | Gatillo marca puntos; toca el primero o *Cerrar forma*; mueve la mano para extruir y gatillo para crear |
+| Seleccionar | Gatillo suma o quita piezas; luego *Unir*, *Restar*, *Intersecar*, *Agrupar*, *Ocultar* o *Aislar* actúan sobre ellas |
+| Cortar | El plano sigue al láser; gatillo parte la pieza. *Corte* cambia la dirección |
+| Mover sección | Mantén el gatillo y desliza la mano |
 | Grip (una mano) | Arrastrar y girar toda la maqueta |
 | Grip (dos manos) | Escalar la maqueta |
 | A / X | Cambiar entre maqueta y escala real 1:1 |
@@ -60,4 +63,6 @@ Escribe medidas en el campo **Medida**, en la unidad elegida (por ejemplo `4x3` 
 - Modelo: lista plana de piezas (`box`, `cyl`, `prism`, `mesh`) con `id`, posición, giro, color y, si aplica, grupo `g`.
 - Cambios: instantáneas superficiales por gesto; los arreglos (`p`, `pts`) nunca se modifican en sitio.
 - Dibujo: solo se redibuja mientras algo cambia (en VR siempre).
+- Booleanas: la pieza que se suma o se resta se infla 0.03 mm para evitar caras en el mismo plano, y al terminar se juntan los triángulos coplanares (`simplifyTris`); si el volumen cambiara, se conserva la malla original.
+- Todo lo que llega de fuera (archivo, guardado o red) pasa por `validObj`, `okId` y `okV` antes de tocar el modelo.
 - Pruebas manuales: `#debug` expone `window.__ilustre`; `#local` usa un canal local entre pestañas en vez de WebRTC (`#store=`, `#me=` y `#block=` separan pestañas y simulan enlaces bloqueados).
