@@ -61,6 +61,11 @@ button,select,input{font:inherit;color:inherit}
 .sw button.on{border-color:var(--mag);box-shadow:0 0 0 2px var(--panel) inset}
 .ops{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;margin-top:4px}
 .ops .btn{justify-content:center;border:1px solid var(--line);padding:0 4px;font-size:13px}
+.ops.four{grid-template-columns:repeat(4,minmax(0,1fr))}.ops.four .btn{flex-direction:column;gap:2px;padding:6px 2px;font-size:11.5px}
+.strip{position:fixed;left:50%;bottom:64px;transform:translateX(-50%);display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:center;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:6px 8px;backdrop-filter:blur(8px);max-width:calc(100% - 20px)}
+.strip[hidden]{display:none}.strip .lab{font-size:12px;color:var(--mute);padding:0 4px}
+.seg{display:flex;gap:4px}.seg .btn{min-height:34px;font-size:13px}.seg .btn.on{background:var(--mag);color:#fff}
+.chk{display:flex;align-items:center;gap:6px;font-size:13px;padding:0 6px;min-height:34px;cursor:pointer}.chk input{width:16px;height:16px;accent-color:var(--mag)}.chk.off{opacity:.4}
 .hint{font-size:12px;color:var(--mute);margin:6px 0 0}
 .list{margin-top:12px;border-top:1px solid var(--line);padding-top:10px}
 .list div{padding:5px 8px;border-radius:6px;cursor:pointer;display:flex;justify-content:space-between;gap:8px;font-size:13px}
@@ -128,6 +133,7 @@ button,select,input{font:inherit;color:inherit}
 @media (max-width:760px){
  .tools{top:auto;bottom:102px;left:50%;transform:translateX(-50%);flex-direction:row;max-width:calc(100% - 20px);overflow-x:auto}
  .sep{width:1px;height:auto;margin:2px 4px}
+ .strip{bottom:164px;gap:2px;padding:4px 6px}.seg .btn{flex-direction:column;justify-content:center;gap:1px;padding:4px 7px;font-size:11.5px;min-height:44px}
  .side{top:auto;bottom:164px;right:10px;left:10px;width:auto;max-height:34%}
  .side.collapsed{display:none}
  .top{gap:6px;top:8px;left:8px;right:8px}
@@ -220,11 +226,14 @@ button,select,input{font:inherit;color:inherit}
   <button class="tool" data-t="pen" title="Lápiz: dibujar un contorno y extruirlo (L)"><svg viewBox="0 0 24 24"><path d="M4 20l1.5-5L16 4.5a2.1 2.1 0 0 1 3 3L8.5 18z"/><path d="M14 6.5l3 3"/></svg><span class="k">L</span></button>
   <button class="tool" data-a="vplane" title="Dibujar en plano vertical (H)"><svg viewBox="0 0 24 24"><path d="M6 4v16M6 4l12 3v13L6 20"/></svg><span class="k">H</span></button>
   <button class="tool" data-t="push" title="Empujar / jalar caras (P)"><svg viewBox="0 0 24 24"><path d="M4 14h12v6H4z"/><path d="M10 11V3M7 6l3-3 3 3"/></svg><span class="k">P</span></button>
+  <button class="tool" data-t="bool" title="Combinar: restar, unir, intersecar o dividir una pieza con otra (X)"><svg viewBox="0 0 24 24"><path d="M3 3h12v6H9v6H3z" fill="currentColor"/><path d="M9 9h12v12H9z" stroke-dasharray="2.5 2.5"/></svg><span class="k">X</span></button>
   <div class="sep"></div>
   <button class="tool" data-a="dup" title="Duplicar (Ctrl+D)"><svg viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/></svg></button>
   <button class="tool" data-a="rot" title="Girar 90° (R)"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v5h-5"/></svg></button>
   <button class="tool" data-a="del" title="Borrar (Supr)"><svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg></button>
 </div>
+
+<div class="strip" id="strip" hidden></div>
 
 <aside class="side" id="side"></aside>
 
@@ -248,7 +257,8 @@ button,select,input{font:inherit;color:inherit}
     <kbd>V</kbd><span>Seleccionar y mover (arrastra una pieza)</span>
     <kbd>B</kbd><span>Caja</span><kbd>C</kbd><span>Cilindro</span>
     <kbd>L</kbd><span>Lápiz: dibuja un contorno y extrúyelo · <kbd>H</kbd> plano vertical</span>
-    <kbd>P</kbd><span>Empujar o jalar una cara</span>
+    <kbd>P</kbd><span>Empujar o jalar (extruir) una cara plana, también en piezas recortadas</span>
+    <kbd>X</kbd><span>Combinar: elige la pieza principal y luego la otra para restar, unir, intersecar o dividir</span>
     <kbd>W</kbd> <span>Flechas para mover · <kbd>E</kbd> girar · <kbd>Q</kbd> apagarlas</span>
     <kbd>0–9</kbd><span>Escribe una medida y Enter (4x3, 2.7…)</span>
   </div>
@@ -264,7 +274,7 @@ button,select,input{font:inherit;color:inherit}
   </div>
   <h4>En el visor</h4>
   <div class="keys">
-    <kbd>Menú</kbd><span>En la muñeca, por pestañas: Crear, Editar, Ver y Ajustes</span>
+    <kbd>Menú</kbd><span>En la muñeca, por pestañas: Crear, Editar, Color, Ver y Ajustes</span>
     <kbd>Gatillo</kbd><span>Usar la herramienta elegida</span>
     <kbd>Grip</kbd><span>Una mano mueve la maqueta; las dos la escalan</span>
     <kbd>A / X</kbd><span>Maqueta ↔ escala real</span>
@@ -310,12 +320,14 @@ const STORE = 'ilustre-modelador-v1' + (TESTP.store || '');
 
 /* ---------- opciones (se guardan en este navegador) ---------- */
 const OPT_KEY = STORE + '-opciones';
-const opt = Object.assign({ nav: 'ilustre', gizmo: 'move', unit: 'm', magnet: true, penBool: 'auto', style: 'shaded', shadow: true, grid: true, axes: true, vrHand: 'left', vrTurn: '30', vrSpeed: '2', cell: 'auto', color: '#f4f2ef', recent: [] },
+const opt = Object.assign({ nav: 'ilustre', gizmo: 'move', unit: 'm', magnet: true, penBool: 'auto', style: 'shaded', shadow: true, grid: true, axes: true, vrHand: 'left', vrTurn: '30', vrSpeed: '2', cell: 'auto', color: '#f4f2ef', recent: [], boolKind: 'diff', keepCut: false, pushNew: false, shellT: 0.15, shellOpen: 'top' },
   (() => { try { return JSON.parse(localStorage.getItem(OPT_KEY)) || {}; } catch(e){ return {}; } })());
 function saveOpt(){ try { localStorage.setItem(OPT_KEY, JSON.stringify(opt)); } catch(e){} }
 const UNITS = { m: [1, 3], cm: [100, 1], mm: [1000, 0], ft: [3.280839895, 3], in: [39.37007874, 2] };   // [factor desde metros, decimales]
 if (!UNITS[opt.unit]) opt.unit = 'm';
 if (!okColor(opt.color)) opt.color = '#f4f2ef';
+if (!['diff', 'union', 'inter', 'split'].includes(opt.boolKind)) opt.boolKind = 'diff';
+if (!(opt.shellT > 0 && opt.shellT <= 50)) opt.shellT = 0.15;
 opt.recent = (Array.isArray(opt.recent) ? opt.recent : []).filter(okColor).slice(0, 7);
 const uk = () => UNITS[opt.unit][0];
 let awake = performance.now() + 3000;   // la escena solo se redibuja mientras hay algo que cambió
@@ -686,18 +698,20 @@ const HELP = {
   select: 'Clic selecciona · Mayús+clic suma · arrastra para mover · flechas: W mover, E girar',
   box: 'Clic en el piso: primera esquina',
   cyl: 'Clic en el piso: centro del cilindro',
-  push: 'Pasa sobre una cara (caja, cilindro o forma dibujada) y haz clic',
+  push: 'Pasa sobre una cara plana de cualquier pieza y haz clic',
+  bool: 'Clic en la pieza principal: la que se queda',
   pen: 'Clic en el piso, sobre una pieza o en una pared para empezar · H: plano vertical'
 };
 function setTool(t){
   cancel(); tool = t;
   document.querySelectorAll('.tool[data-t]').forEach(b => b.classList.toggle('on', b.dataset.t === t));
-  msg(HELP[t]); controls.enabled = true; syncGizmo(); syncCut();
+  if (t === 'bool'){ comb.main = sel.length ? sel[0] : null; if (comb.main){ sel = [comb.main]; markSel(); refreshUI(); } }
+  msg(t === 'bool' ? combAsk() : HELP[t]); controls.enabled = true; syncGizmo(); syncCut(); renderStrip();
 }
 const TOUCH = matchMedia('(hover: none) and (pointer: coarse)').matches;
-const touchTxt = t => t.replace(/ · (Mayús\+clic suma|flechas: W mover, E girar|H: plano vertical|Enter cierra|Retroceso borra el último)/g, '').replace(/haz clic en/gi, 'toca').replace(/Pasa sobre (.*?) y haz clic/, 'Toca $1 y arrastra').replace(/Clic y arrastra/, 'Toca y arrastra').replace(/Clic en el piso, sobre una pieza o en/, 'Toca el piso, una pieza o').replace(/^Clic selecciona/, 'Toca para seleccionar').replace(/Clic en el piso/, 'Toca el piso').replace(/Mueve el puntero para dar altura/, 'Toca más arriba para dar altura').replace(/Sube el puntero para la altura/, 'Toca más arriba para la altura').replace(/Mueve y toca/, 'Toca').replace(/\bClic\b/g, 'Toca').replace(/\bclic\b/g, 'toca');
+const touchTxt = t => t.replace(/ · (Mayús\+clic suma|flechas: W mover, E girar|H: plano vertical|Enter cierra|Retroceso borra el último)/g, '').replace(/haz clic en/gi, 'toca').replace(/Pasa sobre (.*?) y haz clic/, 'Toca $1 y arrastra').replace(/Clic y arrastra/, 'Toca y arrastra').replace(/Clic en el piso, sobre una pieza o en/, 'Toca el piso, una pieza o').replace(/^Clic selecciona/, 'Toca para seleccionar').replace(/Clic en el piso/, 'Toca el piso').replace(/Clic en la pieza/, 'Toca la pieza').replace(/Mueve el puntero para dar altura/, 'Toca más arriba para dar altura').replace(/Sube el puntero para la altura/, 'Toca más arriba para la altura').replace(/Mueve y toca/, 'Toca').replace(/\bClic\b/g, 'Toca').replace(/\bclic\b/g, 'toca');
 function msg(t){ $('msg').textContent = TOUCH ? touchTxt(t) : t; }
-function cancel(){ if (typeof pen !== 'undefined' && pen) penCancel(); st = null; ghost.visible = false; faceHi.visible = false; cursor.visible = false; guide.visible = false; $('vcb').value = ''; controls.enabled = true; wake(); }
+function cancel(){ if (typeof pen !== 'undefined' && pen) penCancel(); st = null; if (typeof regHi !== 'undefined'){ endGhost(); const m = comb.main; combReset(m && find(m) ? m : null); } ghost.visible = false; faceHi.visible = false; cursor.visible = false; guide.visible = false; $('vcb').value = ''; controls.enabled = true; wake(); }
 function toast(t){ if (renderer.xr.isPresenting){ vrNote(t); drawMenu(); }   // en el visor, el aviso sale en el menú de la muñeca
   const el = $('toast'); el.textContent = t; el.classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove('show'), 2200 + t.length * 35); }
 
@@ -737,6 +751,7 @@ renderer.domElement.addEventListener('pointerdown', ev => {
     }
     return;
   }
+  if (tool === 'push' && !(st && st.mode === 'pushDrag')) onMove(ev);   // al tacto no hay un paso previo sobre la cara
   if (tool === 'push' && st && st.mode === 'pushHover'){
     st.mode = 'pushDrag'; st.before = snapshot(); st.t0 = alongLine(st.center, st.n) || 0; controls.enabled = false; renderer.domElement.setPointerCapture(ev.pointerId);
   }
@@ -793,6 +808,7 @@ function onMove(ev){
     }
     return;
   }
+  if (tool === 'bool'){ combMove(); return; }
   if (tool === 'push'){
     if (st && st.mode === 'pushDrag'){
       const t = alongLine(st.center, st.n); if (t === null) return;
@@ -800,9 +816,11 @@ function onMove(ev){
     }
     const hit = pickObj();
     const o = hit && find(hit.object.userData.id);
-    const fi = o ? faceInfo(o, hit) : null;
-    if (!fi || fi.err){ faceHi.visible = false; st = null; msg(fi && fi.err || HELP.push); return; }
-    st = { mode:'pushHover', id: o.id, ...fi, orig: clone(o) };
+    const fi = o ? pushInfo(o, hit) : null;
+    if (!fi || fi.err){ faceHi.visible = regHi.visible = false; st = null; wake(); msg(fi && fi.err || HELP.push); return; }
+    st = { mode:'pushHover', id: o.id, ...fi, orig: o.kind === 'mesh' ? o : clone(o) };
+    if (fi.face === 'region'){ faceHi.visible = false; showRegion(o, fi.reg); msg(opt.pushNew ? 'Clic y arrastra para sacar una pieza nueva · o escribe la distancia' : 'Clic y arrastra para jalar o recortar · o escribe la distancia'); return; }
+    regHi.visible = false;
     // resaltar la cara
     faceHi.scale.set(Math.max(fi.size[0], 0.01), Math.max(fi.size[1], 0.01), 1); faceHi.position.copy(fi.center).addScaledVector(fi.n, 0.004);
     faceHi.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1), fi.n); faceHi.visible = true; wake();
@@ -978,6 +996,7 @@ function offsetEdge(P, i, n2, d){
 }
 function pushTo(dist){
   const o = find(st.id), q = st.orig; if (!o) return;
+  if (st.face === 'region'){ pushRegion(o, dist); return; }
   if (o.kind === 'prism'){
     const min = step() || 0.01;
     if (st.face === 'cap'){
@@ -1123,9 +1142,9 @@ renderer.domElement.addEventListener('pointerup', ev => {
   }
   if (navBusy(ev)) return;
   if (tool === 'push' && st && st.mode === 'pushDrag'){
-    if (st.dist) { sel = [st.id]; markSel(); commit(st.before); }
-    st = null; controls.enabled = true; msg(HELP.push); return;
+    finishPush(st.before); st = null; controls.enabled = true; msg(HELP.push); return;
   }
+  if (tool === 'bool' && click){ combClick(); return; }
   if ((tool === 'box' || tool === 'cyl') && click){ onMove(ev); stageClick(); }
   if (tool === 'pen' && click){
     if (!pen){
@@ -1193,7 +1212,7 @@ $('vcb').addEventListener('keydown', ev => {
   }
   if (tool === 'push' && st && (st.mode === 'pushHover' || st.mode === 'pushDrag')){
     const before = st.before || snapshot();
-    pushTo(n[0]); sel = [st.id]; markSel(); commit(before); st = null; controls.enabled = true; msg(HELP.push); ev.target.blur(); return;
+    pushTo(n[0]); finishPush(before); st = null; controls.enabled = true; msg(HELP.push); ev.target.blur(); return;
   }
   if (tool === 'select' && sel.length === 1){
     const o = find(sel[0]), before = snapshot();
@@ -1430,24 +1449,253 @@ function meshData(res){
   return { d: { p, x: r4(c.x), y: r4(c.y), z: r4(c.z), ry: 0 }, tris: (p.length/9)|0 };
 }
 // Unir todas · la primera menos las demás · lo común a todas
-function boolOp(kind){
+const OPS = {
+  diff: { op: SUBTRACTION, name: 'Restar', tip: 'A la principal se le quita el espacio de la otra', done: 'Resta lista', d: '<path d="M3 3h12v6H9v6H3z" fill="currentColor"/><path d="M9 9h12v12H9z" stroke-dasharray="2.5 2.5"/>' },
+  union: { op: ADDITION, name: 'Unir', tip: 'Las dos quedan como una sola pieza', done: 'Unión lista', d: '<path d="M3 3h12v6h6v12H9v-6H3z" fill="currentColor"/>' },
+  inter: { op: INTERSECTION, name: 'Intersecar', tip: 'Queda solo lo que tienen en común', done: 'Intersección lista', d: '<path d="M3 3h12v12H3zM9 9h12v12H9z" stroke-dasharray="2.5 2.5"/><path d="M9 9h6v6H9z" fill="currentColor"/>' },
+  split: { op: null, name: 'Dividir', tip: 'La principal se parte con la forma de la otra: quedan el resto y el pedazo', done: 'Pieza dividida', d: '<path d="M2 2h12v5H7v7H2z" fill="currentColor"/><path d="M11 11h8v8h-8z" fill="currentColor"/>' }
+};
+const opIcon = k => `<svg viewBox="0 0 24 24">${OPS[k].d}</svg>`;
+function csg(first, others, op){
+  let res = first.isBrush ? first : brushOf(first);
+  others.forEach((o, i) => { res = evaluator.evaluate(res, o.isBrush ? o : brushOf(o, CLEAN), op); res.updateMatrixWorld(); if (CLEAN && i < others.length - 1) res = tidyBrush(res); });
+  return res;
+}
+const volOf = q => { let v = 0; for (let i = 0; i < q.length; i += 9) v += q[i]*(q[i+4]*q[i+8]-q[i+5]*q[i+7]) - q[i+1]*(q[i+3]*q[i+8]-q[i+5]*q[i+6]) + q[i+2]*(q[i+3]*q[i+7]-q[i+4]*q[i+6]); return v/6; };
+const touching = (a, b) => { const A = aabbOf(a), B = aabbOf(b), e = 1e-4; return A.max.x > B.min.x + e && B.max.x > A.min.x + e && A.max.y > B.min.y + e && B.max.y > A.min.y + e && A.max.z > B.min.z + e && B.max.z > A.min.z + e; };
+// resultado sin aplicar: { parts: [{ d, tris, from }], err }. La primera parte es la principal.
+function calcBool(kind, A, others){
+  const hit = others.filter(o => touching(A, o)), none = `«${A.name}» y ${others.length === 1 ? '«' + others[0].name + '»' : 'las otras piezas'} no se tocan`;
+  try {
+    if (kind === 'union') return { parts: [{ ...meshData(csg(A, others, ADDITION)) }] };
+    if (!hit.length || (kind === 'inter' && hit.length < others.length)) return { err: none };
+    if (kind === 'inter'){ const m = meshData(csg(A, others, INTERSECTION)); return m ? { parts: [m] } : { err: none }; }
+    const v0 = Math.abs(volOf(brushOf(A).geometry.getAttribute('position').array)), rest = meshData(csg(A, hit, SUBTRACTION));
+    if (rest && Math.abs(v0 - Math.abs(volOf(rest.d.p))) < 1e-6 + 1e-6 * v0) return { err: none };
+    if (kind === 'diff') return rest ? { parts: [rest] } : { err: `Eso quitaría «${A.name}» por completo` };
+    const parts = rest ? [rest] : [];
+    hit.forEach((o, i) => { let r = csg(A, [o], INTERSECTION); if (i) r = csg(r, hit.slice(0, i), SUBTRACTION); const m = meshData(r); if (m) parts.push({ ...m, from: o }); });
+    return parts.length > 1 ? { parts } : { err: `«${A.name}» queda completa dentro de la otra: no hay nada que dividir` };
+  } catch(e){ console.error(e); return { err: 'La operación falló con estas piezas' }; }
+}
+// la principal conserva su nombre, su color y su lugar en la lista
+function becomeMesh(o, d){
+  const no = { id: o.id, kind: 'mesh', name: o.name, color: o.color, ...d }; if (o.g) no.g = o.g; if (o._v) no._v = o._v;
+  doc.objs[doc.objs.indexOf(o)] = no; touch(); buildObj(no); return no;
+}
+function applyBool(kind, A, others, keep, ready){
+  const r = ready || calcBool(kind, A, others); if (r.err){ toast(r.err); return null; }
+  const before = snapshot(), made = [becomeMesh(A, r.parts[0].d)];
+  r.parts.slice(1).forEach(q => { const no = { id: newId(), kind: 'mesh', name: (A.name + ' · ' + q.from.name).slice(0, 60), color: q.from.color, ...q.d }; if (A.g) no.g = A.g; doc.objs.push(no); buildObj(no); made.push(no); });
+  if (!keep || kind === 'union'){ const ids = new Set(others.map(o => o.id)); doc.objs = doc.objs.filter(o => !ids.has(o.id)); ids.forEach(removeMesh); }
+  sel = made.map(o => o.id); markSel(); commit(before);
+  toast(`${OPS[kind].done}${kind === 'split' ? `: ${made.length} piezas` : ''} · ${renderer.xr.isPresenting || TOUCH ? 'Deshacer lo revierte' : 'Ctrl+Z lo deshace'}`);
+  return made[0].id;
+}
+function boolOp(kind){   // con dos o más piezas seleccionadas
   const objs = sel.map(find).filter(Boolean);
   if (objs.length < 2){ toast(`Selecciona dos o más piezas (${selHint()}). Al restar, la primera es la que se conserva.`); return; }
-  const op = kind === 'union' ? ADDITION : kind === 'diff' ? SUBTRACTION : INTERSECTION;
-  let m = null;
-  try {
-    let res = brushOf(objs[0]);
-    const rest = objs.slice(1);
-    rest.forEach((o, i) => { res = evaluator.evaluate(res, brushOf(o, CLEAN), op); res.updateMatrixWorld(); if (CLEAN && i < rest.length - 1) res = tidyBrush(res); });
-    m = meshData(res);
-  } catch(e){ toast('La operación falló con estas piezas'); console.error(e); return; }
-  if (!m){ toast(kind === 'inter' ? 'No hay nada en común: las piezas no se tocan' : 'El resultado quedó vacío'); return; }
-  const before = snapshot(), A = objs[0], ids = new Set(objs.map(o => o.id));
-  doc.objs = doc.objs.filter(o => !ids.has(o.id)); ids.forEach(removeMesh);
-  const label = kind === 'union' ? 'Unión' : kind === 'diff' ? 'Resta' : 'Intersección';
-  const o = { id: newId(), kind: 'mesh', name: `${label} ${A.name}`.slice(0, 60), color: A.color, ...m.d }; if (A.g) o.g = A.g;
-  doc.objs.push(o); buildObj(o); sel = [o.id]; markSel(); commit(before);
-  toast(`${label} lista con ${objs.length} piezas · ${m.tris} triángulos`);
+  applyBool(kind, objs[0], objs.slice(1), opt.keepCut);
+}
+
+/* ---------- herramienta Combinar: principal, luego la otra, con vista previa ---------- */
+let comb = { main: null, over: null, key: '', res: null };
+const combPrev = new THREE.Group(); world.add(combPrev);
+const cutGhost = new THREE.MeshStandardMaterial({ color: 0xc0392b, transparent: true, opacity: 0.28, depthWrite: false, polygonOffset: true, polygonOffsetFactor: 3, polygonOffsetUnits: 6 });
+function combHide(id, on){ const g = meshes.get(id); if (!g) return; if (on) g.children[0].material.visible = false; else styleMat(g.children[0].material); g.children[1].visible = !on; }
+function combClear(){
+  if (comb.over) { combHide(comb.over, false); if (comb.main) combHide(comb.main, false); }
+  combPrev.children.slice().forEach(c => { combPrev.remove(c); c.geometry.dispose(); }); comb.over = null; comb.key = ''; comb.res = null; wake();
+}
+function combReset(main = null){ combClear(); hover.clear(); comb.main = main; }
+function combShow(id){   // calcula y dibuja cómo quedaría
+  const key = [opt.boolKind, comb.main, id, rev].join(); if (comb.key === key) return;
+  combClear(); const A = find(comb.main), B = find(id); if (!A || !B) return;
+  comb.over = id; comb.key = key; comb.res = calcBool(opt.boolKind, A, [B]);
+  if (comb.res.err){ hover.clear(); hover.add(id); markSel(); msg(comb.res.err); return; }
+  const add = (geo, mat, pos, ry, edge) => { const m = new THREE.Mesh(geo, mat); m.position.copy(pos); m.rotation.y = ry; m.renderOrder = mat === cutGhost ? 6 : 0; combPrev.add(m); if (edge){ const e = new THREE.LineSegments(featureEdges(geo), selEdgeMat); e.position.copy(pos); combPrev.add(e); } };
+  comb.res.parts.forEach(q => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(q.d.p, 3)); g.computeVertexNormals(); add(g, new THREE.MeshStandardMaterial({ color: (q.from || A).color, roughness: 0.85, side: secOn ? THREE.DoubleSide : THREE.FrontSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1, clippingPlanes: secPlanes }), new THREE.Vector3(q.d.x, q.d.y, q.d.z), 0, true); });
+  if (opt.boolKind === 'diff' || opt.boolKind === 'inter') add(geomFor(B), cutGhost, new THREE.Vector3(B.x, B.y, B.z), B.ry || 0);
+  if (opt.boolKind === 'inter') add(geomFor(A), cutGhost, new THREE.Vector3(A.x, A.y, A.z), A.ry || 0);
+  combHide(A.id, true); combHide(B.id, true); wake();
+  msg(`Así queda: ${OPS[opt.boolKind].tip.toLowerCase()} · clic para aplicar`);
+}
+const combAsk = () => comb.main && find(comb.main) ? `Principal: «${find(comb.main).name}» · ${TOUCH ? 'toca la otra pieza · toca el vacío' : 'clic en la otra pieza · Esc'} para elegir otra principal` : HELP.bool;
+function combMove(){
+  if (comb.main && !find(comb.main)) combReset();
+  const h = pickObj(), id = h && h.object.userData.id;
+  if (!comb.main){ if ((id && !hover.has(id)) || (!id && hover.size)){ hover.clear(); if (id) hover.add(id); markSel(); } return; }
+  if (id && id !== comb.main){ if (!TOUCH) combShow(id); }
+  else if (comb.over && !id || id === comb.main && comb.key){ combClear(); hover.clear(); markSel(); msg(combAsk()); }
+}
+function combClick(){
+  const h = pickObj(), id = h && h.object.userData.id;
+  if (!id){ combReset(); sel = []; markSel(); refreshUI(); msg(HELP.bool); return; }
+  if (!comb.main || !find(comb.main)){ combReset(id); sel = [id]; markSel(); refreshUI(); msg(combAsk()); return; }
+  if (id === comb.main) return;
+  if (TOUCH && comb.over !== id){ combShow(id); if (comb.res && !comb.res.err) msg('Así queda · toca la pieza otra vez para aplicar'); return; }   // sin puntero no hay vista previa al pasar: el primer toque la muestra
+  combShow(id); const r = comb.res, A = find(comb.main), B = find(id), k = opt.boolKind; if (!r || r.err){ if (r) toast(r.err); return; }
+  combClear(); hover.clear();
+  const made = applyBool(k, A, [B], opt.keepCut, r); comb.main = k === 'split' ? null : made;   // se puede seguir con la misma principal
+  if (k === 'split') sel = sel.slice(); renderStrip(); msg(combAsk());
+}
+// opciones de la herramienta en uso, a la vista
+function renderStrip(){
+  const el = $('strip'), seg = (list, cur, at) => `<div class="seg">${list.map(([k, t, tip, ic]) => `<button class="btn${k === cur ? ' on' : ''}" data-${at}="${k}" title="${esc(tip || t)}" aria-pressed="${k === cur}">${ic || ''}${t}</button>`).join('')}</div>`;
+  el.hidden = !['bool', 'push', 'pen'].includes(tool); if (el.hidden) return;
+  if (tool === 'bool') el.innerHTML = seg(Object.entries(OPS).map(([k, o]) => [k, o.name, o.tip, opIcon(k)]), opt.boolKind, 'bk') + `<label class="chk${opt.boolKind === 'union' ? ' off' : ''}" title="La pieza que corta no se borra"><input type="checkbox" data-keep${opt.keepCut ? ' checked' : ''}${opt.boolKind === 'union' ? ' disabled' : ''}>Conservar la otra pieza</label>`;
+  else if (tool === 'push') el.innerHTML = seg([['0', 'Mover la cara', 'La pieza crece, se encoge o se recorta'], ['1', 'Pieza nueva', 'Extruye la cara como una pieza aparte']], opt.pushNew ? '1' : '0', 'pn');
+  else el.innerHTML = '<span class="lab">Al extruir sobre una pieza</span>' + seg([['auto', 'Adentro recorta', 'Hacia adentro resta; hacia afuera crea una pieza'], ['both', 'Recorta y une', 'Hacia adentro resta, hacia afuera se une'], ['new', 'Pieza nueva', 'Siempre crea una pieza aparte']], opt.penBool, 'pb');
+}
+$('strip').addEventListener('click', ev => {
+  const b = ev.target.closest('button'); if (!b) return;
+  if (b.dataset.bk){ opt.boolKind = b.dataset.bk; combClear(); hover.clear(); markSel(); msg(combAsk()); }
+  else if (b.dataset.pn){ opt.pushNew = b.dataset.pn === '1'; cancel(); msg(HELP.push); }
+  else if (b.dataset.pb){ opt.penBool = b.dataset.pb; $('oPenBool').value = opt.penBool; }
+  saveOpt(); renderStrip(); b.blur();
+});
+document.addEventListener('change', ev => { if (ev.target.dataset && ev.target.dataset.keep !== undefined){ opt.keepCut = ev.target.checked; saveOpt(); renderStrip(); if (typeof drawMenu === 'function') drawMenu(); } });
+
+/* ---------- extruir cualquier cara plana ---------- */
+const topos = new WeakMap();   // triángulos con vértices soldados, por geometría
+function topoOf(g){
+  let t = topos.get(g); if (t) return t;
+  const pos = g.getAttribute('position'), ix = g.index, nT = ((ix ? ix.count : pos.count) / 3) | 0, cell = new Map(), V = [], T = new Int32Array(nT * 3), N = new Float64Array(nT * 3), Q = 1e4;
+  const vid = i => {
+    const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i), a = Math.round(x*Q), b = Math.round(y*Q), c = Math.round(z*Q); let v = cell.get(a + ',' + b + ',' + c); if (v !== undefined) return v;
+    for (let i1 = -1; i1 <= 1 && v === undefined; i1++) for (let j = -1; j <= 1 && v === undefined; j++) for (let k = -1; k <= 1 && v === undefined; k++) v = cell.get((a+i1) + ',' + (b+j) + ',' + (c+k));
+    if (v === undefined){ v = V.length; V.push([x, y, z]); } cell.set(a + ',' + b + ',' + c, v); return v;
+  };
+  const E = new Map(), at = [];
+  for (let k = 0; k < nT * 3; k++) T[k] = vid(ix ? ix.getX(k) : k);
+  for (let k = 0; k < V.length; k++) at.push([]);
+  for (let q = 0; q < nT; q++){
+    const [A, B, C] = [V[T[q*3]], V[T[q*3+1]], V[T[q*3+2]]], u = [B[0]-A[0], B[1]-A[1], B[2]-A[2]], w = [C[0]-A[0], C[1]-A[1], C[2]-A[2]];
+    const n = [u[1]*w[2]-u[2]*w[1], u[2]*w[0]-u[0]*w[2], u[0]*w[1]-u[1]*w[0]], l = Math.hypot(...n) || 1; N[q*3] = n[0]/l; N[q*3+1] = n[1]/l; N[q*3+2] = n[2]/l;
+    for (let e = 0; e < 3; e++){ E.set(T[q*3+e] * 4e6 + T[q*3+(e+1)%3], q); at[T[q*3+e]].push(q); }
+  }
+  t = { V, T, N, E, at, nT }; topos.set(g, t); return t;
+}
+function regionOf(o, fi){   // la cara plana completa a la que pertenece un triángulo
+  const { V, T, N, E, at } = topoOf(meshes.get(o.id).children[0].geometry), n = [N[fi*3], N[fi*3+1], N[fi*3+2]], p0 = V[T[fi*3]], d = n[0]*p0[0] + n[1]*p0[1] + n[2]*p0[2];
+  if (Math.hypot(...n) < 0.5) return { err: 'Esa cara es demasiado chica' };
+  const flat = q => N[q*3]*n[0] + N[q*3+1]*n[1] + N[q*3+2]*n[2] > 0.9999 && [0, 1, 2].every(k => { const v = V[T[q*3+k]]; return Math.abs(n[0]*v[0] + n[1]*v[1] + n[2]*v[2] - d) < 3e-4; });
+  const inR = new Set([fi]), stack = [fi]; while (stack.length){ const q = stack.pop(); for (let k = 0; k < 3; k++) for (const w of at[T[q*3+k]]) if (!inR.has(w) && flat(w)){ inR.add(w); stack.push(w); } }
+  let tris = [...inR].map(q => [T[q*3], T[q*3+1], T[q*3+2]]), curved = false;
+  for (const q of inR) for (let e = 0; e < 3; e++){ const w = E.get(T[q*3+(e+1)%3] * 4e6 + T[q*3+e]); if (w === undefined || inR.has(w)) continue; const c = N[w*3]*n[0] + N[w*3+1]*n[1] + N[w*3+2]*n[2]; if (c > 0.9 && c < 0.9999) curved = true; }
+  if (curved) return { err: 'Esa superficie es curva: elige una cara plana' };
+  // si una arista larga topa con dos cortas, se parte para que el contorno cierre
+  let edges;
+  for (let round = 0; round < 6; round++){
+    const has = new Set(); tris.forEach(t => { for (let e = 0; e < 3; e++) has.add(t[e] * 4e6 + t[(e+1)%3]); });
+    edges = []; tris.forEach((t, i) => { for (let e = 0; e < 3; e++) if (!has.has(t[(e+1)%3] * 4e6 + t[e])) edges.push([t[e], t[(e+1)%3], i, e]); });
+    const vs = [...new Set(edges.flatMap(q => [q[0], q[1]]))], cutT = new Map();
+    for (const [a, b, i, e] of edges){
+      if (cutT.has(i)) continue; const A = V[a], B = V[b], u = [B[0]-A[0], B[1]-A[1], B[2]-A[2]], L2 = u[0]*u[0] + u[1]*u[1] + u[2]*u[2]; let best = null;
+      for (const m of vs){ if (m === a || m === b) continue; const M = V[m], w = [M[0]-A[0], M[1]-A[1], M[2]-A[2]], k = (w[0]*u[0] + w[1]*u[1] + w[2]*u[2]) / L2; if (k <= 1e-6 || k >= 1 - 1e-6) continue; if (w[0]*w[0] + w[1]*w[1] + w[2]*w[2] - k*k*L2 < 6e-8){ best = m; break; } }
+      if (best !== null) cutT.set(i, [e, best]);
+    }
+    if (!cutT.size) break;
+    tris = tris.flatMap((t, i) => { const c = cutT.get(i); if (!c) return [t]; const a = t[c[0]], b = t[(c[0]+1)%3], z = t[(c[0]+2)%3]; return [[a, c[1], z], [c[1], b, z]]; });
+  }
+  let area2 = 0; const cen = [0, 0, 0];
+  for (const t of tris){ const [A, B, C] = t.map(i => V[i]), u = [B[0]-A[0], B[1]-A[1], B[2]-A[2]], w = [C[0]-A[0], C[1]-A[1], C[2]-A[2]], q = Math.hypot(u[1]*w[2]-u[2]*w[1], u[2]*w[0]-u[0]*w[2], u[0]*w[1]-u[1]*w[0]); area2 += q; for (let k = 0; k < 3; k++) cen[k] += q * (A[k] + B[k] + C[k]) / 3; }
+  return { V, tris, edges, n, center: cen.map(c => c / area2), area: area2 / 2 };
+}
+function regionSolid(R, z0, z1, grow){   // la cara convertida en sólido, de z0 a z1 sobre su normal
+  const { V, tris, edges, n } = R, off = new Map(), P = [];
+  if (grow) for (const [a, b] of edges){
+    const u = [V[b][0]-V[a][0], V[b][1]-V[a][1], V[b][2]-V[a][2]], l = Math.hypot(...u) || 1, o = [(u[1]*n[2]-u[2]*n[1])/l, (u[2]*n[0]-u[0]*n[2])/l, (u[0]*n[1]-u[1]*n[0])/l];
+    for (const v of [a, b]) off.set(v, [...(off.get(v) || []), o]);
+  }
+  const sh = new Map(); off.forEach((l, v) => { if (l.length !== 2){ sh.set(v, [0, 0, 0]); return; } const k = Math.max(1 + l[0][0]*l[1][0] + l[0][1]*l[1][1] + l[0][2]*l[1][2], 0.35); sh.set(v, [0, 1, 2].map(i => grow * (l[0][i] + l[1][i]) / k)); });
+  const at = (v, z) => { const s = sh.get(v) || [0, 0, 0]; P.push(V[v][0] + s[0] + n[0]*z, V[v][1] + s[1] + n[1]*z, V[v][2] + s[2] + n[2]*z); };
+  for (const [a, b, c] of tris){ at(a, z1); at(b, z1); at(c, z1); at(a, z0); at(c, z0); at(b, z0); }
+  for (const [a, b] of edges){ at(a, z0); at(b, z0); at(b, z1); at(a, z0); at(b, z1); at(a, z1); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.computeVertexNormals(); return g;
+}
+const localBrush = o => brushOf({ ...o, x: 0, y: 0, z: 0, ry: 0 });
+// de coordenadas propias de la pieza a su lugar en el modelo, sin perder el giro
+function placeLocal(o, m){ const c = toModelPt(o, new THREE.Vector3(m.d.x, m.d.y, m.d.z)); return { ...m.d, x: r4(c.x), y: r4(c.y), z: r4(c.z), ry: o.ry || 0 }; }
+function extrudeRegion(o, R, h){
+  const g = h > 0 ? regionSolid(R, -0.001, h, GROW) : regionSolid(R, h, 0.001, GROW), b = new Brush(g); b.updateMatrixWorld();
+  const m = meshData(evaluator.evaluate(localBrush(o), b, h > 0 ? ADDITION : SUBTRACTION)); return m && placeLocal(o, m);
+}
+const regHi = new THREE.Mesh(new THREE.BufferGeometry(), faceHi.material); regHi.visible = false; regHi.renderOrder = faceHi.renderOrder; world.add(regHi);
+function showRegion(o, R){
+  const P = []; for (const t of R.tris) for (const v of t) P.push(R.V[v][0] + R.n[0]*0.004, R.V[v][1] + R.n[1]*0.004, R.V[v][2] + R.n[2]*0.004);
+  regHi.geometry.dispose(); regHi.geometry = new THREE.BufferGeometry(); regHi.geometry.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
+  regHi.position.set(o.x, o.y, o.z); regHi.rotation.y = o.ry || 0; regHi.visible = true; wake();
+}
+function pushInfo(o, hit){   // qué cara se va a mover y cómo
+  const fi = o.kind === 'mesh' ? null : faceInfo(o, hit); if (fi && (fi.err || !opt.pushNew)) return fi;
+  const R = regionOf(o, hit.faceIndex); if (R.err) return R;
+  return { ...(fi || {}), base: fi && fi.face, face: 'region', asNew: opt.pushNew, reg: R, n: new THREE.Vector3(...R.n).applyAxisAngle(UPV, o.ry || 0).normalize(), center: toModelPt(o, new THREE.Vector3(...R.center)) };
+}
+function pushRegion(o, dist){
+  if (st.asNew) dist = Math.max(dist, 0); st.dist = Math.abs(dist) < 1e-4 ? 0 : dist;
+  if (!st.dist){ ghost.visible = false; regHi.visible = true; msg('Jala la cara hacia afuera' + (st.asNew ? '' : ' o empújala hacia adentro')); wake(); return; }
+  regHi.visible = false; ghostMat.color.set(dist > 0 ? 0xaa165e : 0xc0392b);
+  const g = dist > 0 ? regionSolid(st.reg, 0, dist) : regionSolid(st.reg, dist, 0.002); g.rotateY(o.ry || 0); g.translate(o.x, o.y, o.z); setGhost(g);
+  msg(`${st.asNew ? 'Pieza nueva de' : dist > 0 ? 'Crece' : 'Se recorta'} ${fm(Math.abs(dist))} · suelta para aplicar`);
+}
+function endGhost(){ ghost.visible = false; ghostMat.color.set(0xaa165e); regHi.visible = false; faceHi.visible = false; }
+function finishPush(before){   // aplica lo que se empujó
+  const s = st; endGhost(); if (!s || !s.dist) return; const o = find(s.id); if (!o) return;
+  if (s.face !== 'region'){ sel = [s.id]; markSel(); commit(before); return; }
+  if (s.asNew){ addObj({ ...newFromFace(o, s), color: o.color }); toast('Pieza nueva a partir de la cara'); return; }
+  let d = null; try { d = extrudeRegion(o, s.reg, s.dist); } catch(e){ console.error(e); }
+  if (!d){ toast(s.dist < 0 ? `Eso quitaría «${o.name}» por completo` : 'No se pudo extruir esta cara'); return; }
+  becomeMesh(o, d); sel = [o.id]; markSel(); commit(before);
+}
+function newFromFace(o, s){   // si la cara es de una caja, un cilindro o una tapa, la pieza nueva conserva medidas editables
+  const h = r4(s.dist), at = (x, y, z) => { const v = toModelPt(o, new THREE.Vector3(x, y, z)); return { x: r4(v.x), y: r4(v.y), z: r4(v.z), ry: o.ry || 0 }; };
+  if (o.kind === 'box'){
+    if (s.ax === 'y') return { kind: 'box', w: o.w, d: o.d, h, ...at(0, s.sign > 0 ? o.h : -h, 0) };
+    return s.ax === 'x' ? { kind: 'box', w: h, d: o.d, h: o.h, ...at(s.sign * (o.w + h) / 2, 0, 0) } : { kind: 'box', w: o.w, d: h, h: o.h, ...at(0, 0, s.sign * (o.d + h) / 2) };
+  }
+  if (o.kind === 'cyl') return { kind: 'cyl', r: o.r, h, ...at(0, s.sign > 0 ? o.h : -h, 0) };
+  if (o.kind === 'prism' && s.base === 'cap'){ const k = s.sign > 0 ? o.h : -h; return { kind: 'prism', pl: o.pl, pts: o.pts, h, ...(o.pl === 'h' ? at(0, k, 0) : at(0, 0, k)) }; }
+  const b = new Brush(regionSolid(s.reg, 0, h)); b.updateMatrixWorld(); return { kind: 'mesh', ...placeLocal(o, meshData(b)) };
+}
+
+/* ---------- vaciar y separar ---------- */
+function insetPoly(P, t){   // contorno metido t hacia adentro; null si no cabe
+  const N = P.length, cw = polyArea(P) < 0 ? -1 : 1, nrm = i => { const [a, b] = P[i], [c, d] = P[(i+1) % N], l = Math.hypot(c-a, d-b) || 1; return [-(d-b)/l*cw, (c-a)/l*cw]; };
+  const out = P.map((p, i) => { const a = nrm((i - 1 + N) % N), b = nrm(i), k = 1 + a[0]*b[0] + a[1]*b[1]; return k < 0.05 ? null : [p[0] + t*(a[0]+b[0])/k, p[1] + t*(a[1]+b[1])/k]; });
+  if (out.some(q => !q)) return null;
+  for (let i = 0; i < N; i++){   // cada lado conserva su sentido y ningún punto queda más cerca que t del borde
+    const j = (i+1) % N; if ((out[j][0]-out[i][0])*(P[j][0]-P[i][0]) + (out[j][1]-out[i][1])*(P[j][1]-P[i][1]) <= 1e-9) return null;
+    for (const q of [out[i], [(out[i][0]+out[j][0])/2, (out[i][1]+out[j][1])/2]]) for (let e = 0; e < N; e++){ const [a, b] = P[e], [c, d] = P[(e+1) % N], dx = c-a, dy = d-b, k = Math.max(0, Math.min(1, ((q[0]-a)*dx + (q[1]-b)*dy) / (dx*dx + dy*dy || 1))); if (Math.hypot(a + k*dx - q[0], b + k*dy - q[1]) < t - 1e-4) return null; }
+  }
+  return Math.sign(polyArea(out)) === cw && Math.abs(polyArea(out)) > 1e-4 ? out : null;
+}
+function shell(o, t = opt.shellT, open = opt.shellOpen){
+  if (o.kind === 'mesh'){ toast('Vaciar funciona en cajas, cilindros y formas dibujadas, antes de recortarlas o unirlas'); return false; }
+  const lo = open === 'both' ? -0.001 : t, hi = open === 'none' ? o.h - t : o.h + 0.001, big = () => { toast(`Con paredes de ${fm(t)} no queda hueco en «${o.name}»: usa un grosor menor`); return false; };
+  if (!(t > 0) || hi - lo < 0.005) return big();
+  let inner = null;
+  if (o.kind === 'box'){ if (o.w - 2*t < 0.005 || o.d - 2*t < 0.005) return big(); inner = { kind: 'box', w: o.w - 2*t, d: o.d - 2*t, h: hi - lo, x: 0, y: lo, z: 0 }; }
+  else if (o.kind === 'cyl'){ if (o.r - t < 0.005) return big(); inner = { kind: 'cyl', r: o.r - t, h: hi - lo, x: 0, y: lo, z: 0 }; }
+  else { const pts = insetPoly(o.pts, t); if (!pts) return big(); inner = { kind: 'prism', pl: o.pl, pts, h: hi - lo, x: 0, y: o.pl === 'h' ? lo : 0, z: o.pl === 'h' ? 0 : lo }; }
+  let m = null; try { m = meshData(evaluator.evaluate(localBrush(o), brushOf(inner), SUBTRACTION)); } catch(e){ console.error(e); }
+  if (!m){ toast('No se pudo vaciar esta pieza'); return false; }
+  const before = snapshot(); becomeMesh(o, placeLocal(o, m)); sel = [o.id]; markSel(); commit(before);
+  toast(`«${o.name}» quedó hueca, con paredes de ${fm(t)}`); return true;
+}
+function separate(o){   // un sólido con partes que no se tocan → una pieza por parte
+  if (o.kind !== 'mesh'){ toast('Esta pieza es una sola parte'); return; }
+  const { V, T, at, nT } = topoOf(meshes.get(o.id).children[0].geometry), comp = new Int32Array(nT).fill(-1), L = [];
+  for (let s0 = 0; s0 < nT; s0++){ if (comp[s0] >= 0) continue; const c = L.length, l = [s0]; comp[s0] = c; for (let i = 0; i < l.length; i++) for (let k = 0; k < 3; k++) for (const w of at[T[l[i]*3+k]]) if (comp[w] < 0){ comp[w] = c; l.push(w); } L.push(l); }
+  const parts = L.map(l => { const p = l.flatMap(q => [0, 1, 2].flatMap(k => V[T[q*3+k]])), b = new THREE.Box3().setFromArray(p); return { p, b, v: volOf(p) }; });
+  const solid = parts.filter(q => q.v > 1e-9).sort((a, b) => b.v - a.v);
+  parts.filter(q => q.v < -1e-9).forEach(h => { const w = solid.filter(q => q.b.containsBox(h.b)).pop(); if (w) w.p = w.p.concat(h.p); });   // los huecos cerrados se quedan con quien los contiene
+  if (solid.length < 2){ toast(`«${o.name}» es una sola parte`); return; }
+  if (solid.length > 200){ toast('Son demasiadas partes para separarlas'); return; }
+  const before = snapshot(), data = q => { const c = q.b.getCenter(new THREE.Vector3()); c.y = q.b.min.y; return placeLocal(o, { d: { p: q.p.map((v, i) => r4(v - c.getComponent(i % 3))), x: c.x, y: c.y, z: c.z } }); };
+  const made = [o.id], ds = solid.map(data); becomeMesh(o, ds[0]);
+  ds.slice(1).forEach((d, i) => { const no = { id: newId(), kind: 'mesh', name: `${o.name} ${i + 2}`.slice(0, 60), color: o.color, ...d }; if (o.g) no.g = o.g; doc.objs.push(no); buildObj(no); made.push(no.id); });
+  sel = made; markSel(); commit(before); toast(`${solid.length} partes separadas`);
 }
 
 /* ---------- cortar con un plano ---------- */
@@ -1561,16 +1809,20 @@ addEventListener('keydown', ev => {
   if (mod && k === 'a' && !typing){ ev.preventDefault(); selectAll(); return; }
   if (mod && k === 'g' && !typing){ ev.preventDefault(); if (ev.shiftKey) ungroup(); else group(); return; }
   if (typing) { if (ev.key === 'Escape') document.activeElement.blur(); return; }
-  if (ev.key === 'Escape'){ cancel(); msg(HELP[tool]); return; }
+  if (ev.key === 'Escape'){
+    if (tool === 'bool'){ if (comb.main){ combReset(); sel = []; markSel(); refreshUI(); msg(HELP.bool); } else setTool('select'); return; }
+    if (st && st.mode === 'pushDrag'){ const o = find(st.id); if (o && st.face !== 'region'){ Object.assign(o, st.orig); buildObj(o); markSel(); } }
+    cancel(); msg(HELP[tool]); return;
+  }
   if (ev.key === 'Delete' || ev.key === 'Backspace'){ ev.preventDefault(); del(); return; }
   if (mod) return;
-  if (k === 'v') setTool('select'); else if (k === 'b') setTool('box'); else if (k === 'c') setTool('cyl'); else if (k === 'p') setTool('push');
+  if (k === 'v') setTool('select'); else if (k === 'b') setTool('box'); else if (k === 'c') setTool('cyl'); else if (k === 'p') setTool('push'); else if (k === 'x') setTool('bool');
   else if (k === 'l') setTool('pen'); else if (k === 'h') toggleVPlane();
   else if (k === 'w') setGizmo('move'); else if (k === 'e') setGizmo('rot'); else if (k === 'q') setGizmo('off');
   else if (k === 'i') isolate(); else if (k === 'o'){ if (ev.shiftKey) showAll(); else if (sel.length) setHidden(sel.slice(), true); }
   else if (ev.key === '?') $('help').hidden = false;
   else if (k === 'f') fit(); else if (k === 'r') rot();
-  else if (/^[0-9.,]$/.test(ev.key) && (st || sel.length === 1)){ $('vcb').focus(); }
+  else if (/^[-0-9.,]$/.test(ev.key) && (st || sel.length === 1)){ $('vcb').focus(); }
 });
 
 /* ---------- panel de propiedades ---------- */
@@ -1600,7 +1852,7 @@ function setColor(c){
   if (sel.length){ const before = snapshot(); sel.map(find).forEach(o => { o.color = c; buildObj(o); }); markSel(); saveOpt(); commit(before); }
   else { opt.color = c; saveOpt(); refreshUI(); }
 }
-let colOpen = false;
+let colOpen = false, shOpen = false;
 function refreshUI(){
   $('bUndo').disabled = !undoS.length; $('bRedo').disabled = !redoS.length;
   sel = sel.filter(id => find(id));
@@ -1619,14 +1871,16 @@ function refreshUI(){
       + (o.kind === 'prism' ? `<div class="row two">${field(o.pl === 'h' ? 'Altura' : 'Espesor','h',fmtIn(o.h))}</div><p class="hint" style="margin-top:0">Forma dibujada de ${o.pts.length} lados. Con Empujar (P) mueves la tapa, la base o cualquier lado.</p>` : '')
       + `<div class="row two">${field('Giro (°)','ry',String(Math.round((o.ry||0)*18000/Math.PI)/100))}</div>`
       + sw(o)
-      + (o.kind === 'mesh' ? `<p class="hint">Viene de una unión, resta o corte: se mueve, gira, colorea y se puede volver a cortar o combinar, pero sus medidas ya no se editan.</p>` : '')
+      + `<div class="ops"><button class="btn" data-act="combine" style="grid-column:1/-1">${opIcon('diff')}Restar, unir o dividir con otra…</button></div>`
+      + (o.kind === 'mesh' ? `<div class="ops"><button class="btn" data-act="separate" style="grid-column:1/-1" title="Si quedó en pedazos que no se tocan, cada uno pasa a ser una pieza">Separar partes sueltas</button></div><p class="hint">Es un sólido combinado: mueve sus caras con Empujar (P), recórtalo o combínalo otra vez. Sus medidas ya no se escriben.</p>`
+        : `<details id="shBox"${shOpen ? ' open' : ''}><summary>Vaciar por dentro</summary><div class="row two"><div class="f"><label for="shT">Pared (${u})</label><input id="shT" inputmode="decimal" value="${fmtIn(opt.shellT)}"></div><div class="f"><label for="shO">Cómo queda</label><select id="shO">${[['top', o.pl === 'v' ? 'Abierta al frente' : 'Abierta arriba'], ['both', 'Solo paredes'], ['none', 'Cerrada']].map(([k, t]) => `<option value="${k}"${opt.shellOpen === k ? ' selected' : ''}>${t}</option>`).join('')}</select></div></div><div class="ops"><button class="btn" data-act="shell" style="grid-column:1/-1">Vaciar</button></div></details>`)
       + (o.g ? `<div class="ops two"><button class="btn" data-act="selgroup">Seleccionar su grupo</button><button class="btn" data-act="ungroup">Sacar del grupo</button></div>` : '')
       + cutUI();
   } else {
     const objs = sel.map(find), grouped = objs.some(o => o.g);
     h = `<h3>${sel.length} piezas</h3>`
       + `<p class="hint" style="margin:0 0 6px">La primera es <b>${esc(objs[0].name)}</b>: es la que se conserva al restar.</p>`
-      + `<div class="ops"><button class="btn" data-op="union" title="Fusiona todas en una sola pieza">Unir</button><button class="btn" data-op="diff" title="A la primera se le quitan todas las demás">Restar</button><button class="btn" data-op="inter" title="Deja solo lo que tienen en común">Intersecar</button></div>`
+      + `<div class="ops four">${Object.entries(OPS).map(([k, q]) => `<button class="btn" data-op="${k}" title="${q.tip}">${opIcon(k)}${q.name}</button>`).join('')}</div><label class="chk"><input type="checkbox" data-keep${opt.keepCut ? ' checked' : ''}>Conservar las otras piezas</label>`
       + `<div class="ops two" style="margin-top:6px"><button class="btn" data-act="group">Agrupar</button><button class="btn" data-act="ungroup"${grouped ? '' : ' disabled'}>Desagrupar</button></div>`
       + `<div style="margin-top:10px">${sw(null)}</div>`
       + cutUI();
@@ -1640,6 +1894,8 @@ function refreshUI(){
 side.addEventListener('change', ev => {
   const t = ev.target;
   if (t.dataset.cc !== undefined){ setColor(t.value); return; }
+  if (t.id === 'shT'){ const v = numIn(t.value) / uk(); if (okLen(v, true) && v <= 50){ opt.shellT = r4(v); saveOpt(); } else { toast('Escribe un grosor mayor que cero'); t.value = fmtIn(opt.shellT); } return; }
+  if (t.id === 'shO'){ opt.shellOpen = t.value; saveOpt(); return; }
   if (t.id === 'cutAx'){ cut.ax = t.value; cut.key = ''; refreshUI(); return; }
   if (t.id === 'cutPos'){ const v = numIn(t.value); if (isFinite(v)) cut.pos = r4(v / uk()); syncCut(); return; }
   const k = t.dataset.k; if (!k || sel.length !== 1) return;
@@ -1654,7 +1910,7 @@ side.addEventListener('change', ev => {
   buildObj(o); markSel(); commit(before);
 });
 side.addEventListener('input', ev => { if (ev.target.id === 'cutPos'){ const v = numIn(ev.target.value); if (isFinite(v)){ cut.pos = r4(v / uk()); syncCut(); } } });
-side.addEventListener('toggle', ev => { if (ev.target.id === 'cutBox'){ cut.open = ev.target.open; syncCut(); } else if (ev.target.id === 'colBox') colOpen = ev.target.open; }, true);
+side.addEventListener('toggle', ev => { if (ev.target.id === 'cutBox'){ cut.open = ev.target.open; syncCut(); } else if (ev.target.id === 'colBox') colOpen = ev.target.open; else if (ev.target.id === 'shBox') shOpen = ev.target.open; }, true);
 side.addEventListener('pointerover', ev => { const c = ev.target.closest('[data-cut]'); if (c) syncCut(c.dataset.cut); });
 side.addEventListener('pointerout', ev => { if (ev.target.closest('[data-cut]')) syncCut(); });
 side.addEventListener('click', ev => {
@@ -1663,7 +1919,7 @@ side.addEventListener('click', ev => {
   if (c) setColor(c.dataset.c);
   else if (op) boolOp(op.dataset.op);
   else if (ct) doCut(ct.dataset.cut);
-  else if (act){ const a = act.dataset.act; if (a === 'group') group(); else if (a === 'ungroup') ungroup(); else if (a === 'selgroup'){ sel = groupOf(sel[0]); markSel(); refreshUI(); } }
+  else if (act){ const a = act.dataset.act; if (a === 'group') group(); else if (a === 'ungroup') ungroup(); else if (a === 'combine') setTool('bool'); else if (a === 'separate') separate(find(sel[0])); else if (a === 'shell') shell(find(sel[0])); else if (a === 'selgroup'){ sel = groupOf(sel[0]); markSel(); refreshUI(); } }
   else if (eye){ const id = eye.dataset.eye; setHidden([id], !hidden.has(id)); }
   else if (it){ const id = it.dataset.id; if (hidden.has(id)) return; sel = ev.shiftKey ? (sel.includes(id) ? sel.filter(s => s !== id) : [...sel, id]) : [id]; markSel(); refreshUI(); }
 });
@@ -1955,16 +2211,17 @@ function vrHover(){
 const TABS = [['crear', 'Crear'], ['editar', 'Editar'], ['color', 'Color'], ['ver', 'Ver'], ['ajustes', 'Ajustes']];
 const PAGES = {
   crear: ['caja', 'cil', 'lapiz', 'empujar', 'plano', 'cerrar', 'duplicar', 'apoyar', 'iman', 'rejilla', 'penbool', 'unidad'],
-  editar: ['borrar', 'pintar', 'unir', 'restar', 'inter', 'cortar', 'corteax', 'agrupar', 'desagrupar', 'ocultar', 'aislar', 'mostrar'],
+  editar: ['unir', 'restar', 'inter', 'dividir', 'conservar', 'vaciar', 'cortar', 'corteax', 'separar', 'agrupar', 'desagrupar', 'borrar'],
   color: ['pintar', 'pintarsel', 'colnuevo'],
-  ver: ['escala', 'recentrar', 'estilo', 'seccion', 'secmover', 'secflip', 'area'],
+  ver: ['escala', 'recentrar', 'estilo', 'seccion', 'secmover', 'secflip', 'area', 'ocultar', 'aislar', 'mostrar'],
   ajustes: ['mano', 'giro', 'velocidad', 'salir']
 };
 const FIXED = ['mover', 'selec', 'undo', 'redo'];   // siempre a la vista, en cualquier pestaña
-const VTOOLS = new Set(['mover', 'selec', 'caja', 'cil', 'lapiz', 'empujar', 'duplicar', 'borrar', 'pintar', 'unir', 'restar', 'inter', 'cortar', 'secmover']);
+const VTOOLS = new Set(['mover', 'selec', 'caja', 'cil', 'lapiz', 'empujar', 'duplicar', 'borrar', 'pintar', 'unir', 'restar', 'inter', 'dividir', 'vaciar', 'separar', 'cortar', 'secmover']);
+const VKIND = { unir: 'union', restar: 'diff', inter: 'inter', dividir: 'split' };
 const NAMES = { mover: 'Mover', undo: 'Deshacer', redo: 'Rehacer', caja: 'Caja', cil: 'Cilindro', lapiz: 'Lápiz', empujar: 'Empujar', cerrar: 'Cerrar forma', duplicar: 'Duplicar',
   borrar: 'Borrar', pintar: 'Pintar', unir: 'Unir', restar: 'Restar', inter: 'Intersecar', cortar: 'Cortar', agrupar: 'Agrupar', desagrupar: 'Desagrupar', ocultar: 'Ocultar', aislar: 'Aislar',
-  recentrar: 'Recentrar', secmover: 'Mover sección', secflip: 'Ver otro lado', salir: 'Salir de VR', pintarsel: 'Pintar selección', colnuevo: 'Usar al dibujar' };
+  recentrar: 'Recentrar', secmover: 'Mover sección', secflip: 'Ver otro lado', salir: 'Salir de VR', pintarsel: 'Pintar selección', colnuevo: 'Usar al dibujar', dividir: 'Dividir', vaciar: 'Vaciar', separar: 'Separar partes' };
 const cyc = (list, cur) => list[(list.indexOf(cur) + 1) % list.length];
 function menuLabel(id){
   switch (id){
@@ -1975,6 +2232,7 @@ function menuLabel(id){
     case 'rejilla': return 'Ajuste: ' + ($('snap').selectedOptions[0] || { text: '' }).text;
     case 'penbool': return 'Lápiz: ' + ({ auto: 'resta', both: 'resta y une', new: 'pieza nueva' })[opt.penBool];
     case 'unidad': return 'Unidad: ' + opt.unit;
+    case 'conservar': return 'Conservar: ' + (opt.keepCut ? 'sí' : 'no');
     case 'corteax': return 'Corte: ' + ({ y: 'horizontal', z: 'de frente', x: 'de lado' })[cut.ax];
     case 'mostrar': return hidden.size ? 'Mostrar: ' + hidden.size : 'Mostrar todo';
     case 'escala': return vr.mode === 'real' ? 'Ver maqueta' : 'Ver 1:1';
@@ -1991,7 +2249,7 @@ const HINT = {
   mover: 'Gatillo: agarrar y mover una pieza (o su grupo)', selec: 'Gatillo suma o quita piezas · toca Seleccionar otra vez para limpiar',
   caja: 'Gatillo en el piso y arrastra; suelta y sube la mano', cil: 'Gatillo en el centro y arrastra el radio; suelta y sube', empujar: 'Gatillo en una cara y jala',
   duplicar: 'Gatillo en una pieza: sacas la copia', borrar: 'Gatillo en la pieza que quieres borrar',
-  pintar: 'Gatillo en una pieza para pintarla · el color se elige en la pestaña Color', restar: 'Primero la pieza que se queda', unir: 'Primero una pieza', inter: 'Primero una pieza',
+  pintar: 'Gatillo en una pieza para pintarla · el color se elige en la pestaña Color', restar: 'Primero la pieza que se queda', unir: 'Primero una pieza', inter: 'Primero una pieza', dividir: 'Primero la pieza que se va a partir', vaciar: 'Gatillo en una caja, cilindro o forma: queda hueca y abierta arriba', separar: 'Gatillo en un sólido con pedazos sueltos',
   lapiz: 'Gatillo marca puntos · toca el primero o Cerrar forma · B borra el último',
   cortar: 'Apunta a una pieza: el plano sigue al láser · gatillo la parte en dos', secmover: 'Mantén el gatillo y mueve la mano para deslizar la sección'
 };
@@ -2039,7 +2297,7 @@ function drawMenu(){
   const note = vr.note && performance.now() < vr.noteUntil ? vr.note : '';
   let hint = note || HINT[vr.tool] || '';
   if (!note){
-    if (['restar', 'unir', 'inter'].includes(vr.tool) && vr.boolA) hint = vr.tool === 'restar' ? 'Ahora la pieza que se recorta' : 'Ahora la otra pieza';
+    if (VKIND[vr.tool] && vr.boolA) hint = (vr.tool === 'restar' ? 'Ahora la pieza que quita espacio' : vr.tool === 'dividir' ? 'Ahora la pieza que da la forma del corte' : 'Ahora la otra pieza') + ` · toca ${NAMES[vr.tool]} para cambiar de principal`;
     if (vt && vt.stage === 'height') hint = 'Sube o baja la mano · gatillo para crear · B cancela';
     if (pen && pen.stage === 'ext') hint = 'Mueve la mano para extruir · gatillo para crear · B regresa';
   }
@@ -2098,8 +2356,9 @@ function menuClick(id){
     case 'colnuevo': opt.color = vr.paint; saveOpt(); refreshUI(); vrNote('Lo que dibujes saldrá en ' + colorName(vr.paint)); break;
     case 'area': { const l = areaList(); setArea(l[(l.findIndex(m => Math.abs(m - area.m) < 1e-3) + 1) % l.length]); vrNote('Área de trabajo: ' + areaName(area.m)); break; }
     case 'selec': if (vr.tool === 'selec'){ sel = []; markSel(); refreshUI(); } else setVrTool('selec'); break;
-    case 'unir': case 'restar': case 'inter':   // con dos o más piezas seleccionadas se aplica de una vez; si no, se eligen de una en una
-      if (sel.length >= 2){ vrCancelTool(); boolOp(id === 'unir' ? 'union' : id === 'restar' ? 'diff' : 'inter'); } else setVrTool(id);
+    case 'conservar': opt.keepCut = !opt.keepCut; saveOpt(); refreshUI(); break;
+    case 'unir': case 'restar': case 'inter': case 'dividir':   // con dos o más piezas seleccionadas se aplica de una vez; si no, se eligen de una en una
+      if (sel.length >= 2){ vrCancelTool(); boolOp(VKIND[id]); } else setVrTool(id);
       break;
     default: if (VTOOLS.has(id)) setVrTool(id);
   }
@@ -2141,8 +2400,9 @@ function startDraw(c){
 }
 function startPush(c){
   const hit = vrPick(c); if (!hit) return;
-  const o = find(hit.object.userData.id); const fi = o && faceInfo(o, hit); if (!fi || fi.err) return;
-  st = { mode: 'pushDrag', id: o.id, ...fi, before: snapshot(), orig: clone(o), dist: 0 };
+  const o = find(hit.object.userData.id); const fi = o && pushInfo(o, hit); if (!fi || fi.err){ if (fi) vrNote(fi.err); return; }
+  st = { mode: 'pushDrag', id: o.id, ...fi, before: snapshot(), orig: o.kind === 'mesh' ? o : clone(o), dist: 0 };
+  if (fi.face === 'region') showRegion(o, fi.reg);
   vt = { tool: 'empujar', c, stage: 'push', hand0: handModel(c) };
   sel = [o.id]; markSel();
 }
@@ -2169,7 +2429,8 @@ function vrToolFrame(){
   } else if (vt.stage === 'push' && st){
     const d = sn(handModel(c).sub(vt.hand0).dot(st.n)); pushTo(d);
     const o = find(st.id);
-    if (o && o.kind === 'prism') showMeasure((d >= 0 ? '+' : '') + m2(d) + (st.face === 'cap' ? ' → ' + m2(o.h) : ''), c);
+    if (st.face === 'region') showMeasure((st.dist > 0 ? '+' : '') + m2(st.dist || 0), c);
+    else if (o && o.kind === 'prism') showMeasure((d >= 0 ? '+' : '') + m2(d) + (st.face === 'cap' ? ' → ' + m2(o.h) : ''), c);
     else if (o){ const k = st.ax === 'x' ? 'w' : st.ax === 'z' ? 'd' : 'h'; showMeasure((d >= 0 ? '+' : '') + m2(d) + ' → ' + m2(o[k]), c); }
   }
 }
@@ -2183,10 +2444,10 @@ function finishVRShape(){
   else addObj({ kind: 'cyl', r: vt.r, h: vt.h, x: vt.a.x, y: vt.baseY, z: vt.a.z });
   ghost.visible = false; vt = null; measure.visible = false; drawMenu();
 }
-function endPush(){ if (st && st.dist) commit(st.before); st = null; vt = null; measure.visible = false; }
+function endPush(){ if (st) finishPush(st.before); st = null; vt = null; measure.visible = false; }
 function vrCancelTool(){
   if (pen) penCancel();
-  if (vt && vt.stage === 'push' && st){ const o = find(st.id); if (o){ Object.assign(o, st.orig); buildObj(o); markSel(); } st = null; }
+  if (vt && vt.stage === 'push' && st){ const o = find(st.id); if (o && st.face !== 'region'){ Object.assign(o, st.orig); buildObj(o); markSel(); } endGhost(); st = null; }
   vt = null; ghost.visible = false; measure.visible = false; drawMenu();
 }
 function dupGrab(c, o){
@@ -2239,8 +2500,10 @@ function vrTrigger(c, down){
     else if (t === 'pintar'){ const before = snapshot(); o.color = vr.paint; buildObj(o); markSel(); commit(before); }
     else if (t === 'selec'){ const grp = groupOf(id); sel = sel.includes(id) ? sel.filter(s => !grp.includes(s)) : [...sel, ...grp.filter(s => !sel.includes(s))]; markSel(); refreshUI(); drawMenu(); }
     else if (t === 'cortar'){ cut.pos = r4(sn(hit.point.clone().applyMatrix4(toModel())[cut.ax])); sel = [id]; doCut('both'); cutPlane.visible = false; drawMenu(); }
-    else if (t === 'unir' || t === 'restar' || t === 'inter'){
-      if (vr.boolA && vr.boolA !== id && find(vr.boolA)){ sel = [vr.boolA, id]; vr.boolA = null; boolOp(t === 'unir' ? 'union' : t === 'restar' ? 'diff' : 'inter'); }
+    else if (t === 'vaciar'){ shell(o, opt.shellT, 'top'); drawMenu(); }
+    else if (t === 'separar'){ separate(o); drawMenu(); }
+    else if (VKIND[t]){
+      if (vr.boolA && vr.boolA !== id && find(vr.boolA)){ const r = applyBool(VKIND[t], find(vr.boolA), [o], opt.keepCut); if (r) vr.boolA = t === 'dividir' ? null : r; }
       else { vr.boolA = id; sel = [id]; markSel(); refreshUI(); }
       drawMenu();
     }
@@ -2253,7 +2516,7 @@ function vrTrigger(c, down){
   }
 }
 drawMenu();
-if (/debug/.test(location.hash)) window.__ilustre = { vr, world, menuMesh, ctrls, THREE, camera, renderer, controls, opt, cut, sec, hidden, peers, tc, find, boolOp, doCut, group, ungroup, setView, menuLayout, menuClick, MW, MH, get area(){ return area; }, setArea, bringIn, get strays(){ return strays; }, setColor, PALETTE, sun, addObj, del, dup, rot, undo, redo, selectAll, simplifyTris, set clean(v){ CLEAN = !!v; }, saveNow, validObj, get undoN(){ return undoS.length; }, get redoN(){ return redoS.length; }, applySection, syncCut, snapshot, commit, get doc(){ return doc; }, get pen(){ return pen; }, get net(){ return net; }, get direct(){ return [...direct]; }, removeMesh, get sel(){ return sel; }, set sel(v){ sel = v; markSel(); refreshUI(); }, get awake(){ return awake - performance.now(); } };   // solo para pruebas
+if (/debug/.test(location.hash)) window.__ilustre = { vr, world, menuMesh, ctrls, THREE, camera, renderer, controls, opt, cut, sec, hidden, peers, tc, find, boolOp, doCut, group, ungroup, setView, menuLayout, menuClick, MW, MH, get area(){ return area; }, setArea, bringIn, get strays(){ return strays; }, setColor, PALETTE, sun, calcBool, applyBool, regionOf, extrudeRegion, shell, separate, insetPoly, volOf, setTool, get comb(){ return comb; }, get st(){ return st; }, get tool(){ return tool; }, addObj, del, dup, rot, undo, redo, selectAll, simplifyTris, set clean(v){ CLEAN = !!v; }, saveNow, validObj, get undoN(){ return undoS.length; }, get redoN(){ return redoS.length; }, applySection, syncCut, snapshot, commit, get doc(){ return doc; }, get pen(){ return pen; }, get net(){ return net; }, get direct(){ return [...direct]; }, removeMesh, get sel(){ return sel; }, set sel(v){ sel = v; markSel(); refreshUI(); }, get awake(){ return awake - performance.now(); } };   // solo para pruebas
 const vrLabel = () => $('bVR').lastChild;
 renderer.xr.addEventListener('sessionstart', () => {
   cancel(); closeMenus(); syncGizmo(); cutPlane.visible = cutSide.visible = false; cut.open = false; sun.castShadow = false; vrLabel().nodeValue = 'Salir de VR'; vr.needLayout = 4; themeColors(); placeMenu(); drawMenu();

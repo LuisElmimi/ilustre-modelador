@@ -6,8 +6,10 @@
 
 ## Qué hace
 - **Dibujar:** cajas, cilindros y contornos con el lápiz (sobre el piso, encima de piezas, sobre paredes o en un plano vertical), con medidas escritas.
-- **Empujar o jalar** cualquier cara de cajas, cilindros y formas dibujadas.
-- **Quitar y poner:** unir, restar e intersecar dos o más piezas; el lápiz recorta la pieza cuando se extruye hacia adentro (un vano en un muro se hace dibujando y empujando).
+- **Empujar o jalar (extruir)** cualquier cara plana, también en piezas ya recortadas o unidas. Con *Pieza nueva*, la cara sale como una pieza aparte.
+- **Combinar (X):** elige la pieza principal, pasa el puntero sobre la otra para ver el resultado y haz clic. *Restar* quita el espacio de la otra, *Unir* las hace una sola, *Intersecar* deja lo común y *Dividir* parte la principal con esa forma. *Conservar la otra pieza* evita que la que corta se borre. También funciona con varias piezas seleccionadas, desde el panel.
+- **Vaciar por dentro:** cajas, cilindros y formas dibujadas quedan huecas con el grosor de pared que elijas: abiertas arriba, solo paredes o cerradas. **Separar partes sueltas** convierte en piezas los pedazos que no se tocan.
+- **Lápiz sobre una pieza:** hacia adentro la recorta (un vano en un muro se hace dibujando y empujando).
 - **Cortar con un plano:** partir piezas en dos o quitar un lado. **Sección de vista:** corta lo que se ve sin tocar las piezas.
 - **Ordenar:** grupos, ocultar, aislar, lista de piezas, imán a esquinas, centros y caras de otras piezas.
 - **Ver:** vistas (planta, frente, lados, 3D), estilos (sombreado, rayos X, solo aristas), sombras, rejilla y ejes.
@@ -25,7 +27,7 @@
 - **Atajos:** lista completa de teclas y controles del visor.
 
 ## Atajos en PC
-`V` seleccionar · `B` caja · `C` cilindro · `L` lápiz · `H` plano vertical · `P` empujar/jalar · `W` flechas para mover · `E` girar · `Q` sin flechas · `R` girar 90° · `F` encuadrar · `Supr` borrar · `Ctrl+Z` / `Ctrl+Y` · `Ctrl+D` duplicar · `Ctrl+A` todo · `Ctrl+G` agrupar · `Ctrl+Mayús+G` desagrupar · `I` aislar · `O` ocultar · `Mayús+O` mostrar todo · `?` atajos.
+`V` seleccionar · `B` caja · `C` cilindro · `L` lápiz · `H` plano vertical · `P` empujar/jalar · `X` combinar · `W` flechas para mover · `E` girar · `Q` sin flechas · `R` girar 90° · `F` encuadrar · `Supr` borrar · `Ctrl+Z` / `Ctrl+Y` · `Ctrl+D` duplicar · `Ctrl+A` todo · `Ctrl+G` agrupar · `Ctrl+Mayús+G` desagrupar · `I` aislar · `O` ocultar · `Mayús+O` mostrar todo · `?` atajos.
 
 Escribe medidas en el campo **Medida**, en la unidad elegida (por ejemplo `4x3` y luego `2.7`). Con el lápiz: escribe el largo de cada tramo; `Enter` cierra la forma; `Retroceso` borra el último punto; una altura negativa extruye hacia adentro. `Alt` suelta el imán un momento.
 
@@ -37,9 +39,11 @@ En el celular se dibuja con toques: una esquina, la opuesta y otro más arriba p
 | Láser al menú de la muñeca + gatillo | Elegir pestaña (*Crear*, *Editar*, *Color*, *Ver*, *Ajustes*) y herramienta; *Mover*, *Seleccionar*, *Deshacer* y *Rehacer* siempre están a la mano |
 | Gatillo | Usar la herramienta (por defecto: agarrar y mover; mueve el grupo completo) |
 | Caja / Cilindro | Gatillo en el piso o encima de una pieza, arrastra la base, suelta, sube la mano y gatillo para crear |
-| Empujar | Gatillo en una cara y jala la mano |
+| Empujar | Gatillo en una cara plana de cualquier pieza y jala la mano |
 | Lápiz | Gatillo marca puntos; toca el primero o *Cerrar forma*; mueve la mano para extruir y gatillo para crear |
-| Seleccionar | Gatillo suma o quita piezas; luego *Unir*, *Restar*, *Intersecar*, *Agrupar*, *Ocultar* o *Aislar* actúan sobre ellas |
+| Seleccionar | Gatillo suma o quita piezas; luego *Unir*, *Restar*, *Intersecar*, *Dividir*, *Agrupar*, *Ocultar* o *Aislar* actúan sobre ellas |
+| Restar, Unir, Intersecar, Dividir | Gatillo en la principal y luego en la otra; se puede seguir con más piezas |
+| Vaciar | Gatillo en una caja, cilindro o forma: queda hueca y abierta arriba |
 | Cortar | El plano sigue al láser; gatillo parte la pieza. *Corte* cambia la dirección |
 | Mover sección | Mantén el gatillo y desliza la mano |
 | Grip (una mano) | Arrastrar y girar toda la maqueta |
@@ -69,5 +73,6 @@ En el celular se dibuja con toques: una esquina, la opuesta y otro más arriba p
 - Cambios: instantáneas superficiales por gesto; los arreglos (`p`, `pts`) nunca se modifican en sitio.
 - Dibujo: solo se redibuja mientras algo cambia (en VR siempre).
 - Booleanas: la pieza que se suma o se resta se infla 0.03 mm para evitar caras en el mismo plano, y al terminar se juntan los triángulos coplanares (`simplifyTris`); si el volumen cambiara, se conserva la malla original.
+- Extruir una cara: `regionOf` junta los triángulos del mismo plano, `regionSolid` los vuelve un sólido y se suma o se resta con una booleana, sin perder el giro de la pieza.
 - Todo lo que llega de fuera (archivo, guardado o red) pasa por `validObj`, `okId` y `okV` antes de tocar el modelo.
 - Pruebas manuales: `#debug` expone `window.__ilustre`; `#local` usa un canal local entre pestañas en vez de WebRTC (`#store=`, `#me=` y `#block=` separan pestañas y simulan enlaces bloqueados).
