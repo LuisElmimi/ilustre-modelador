@@ -11,6 +11,8 @@
 - **Cortar con un plano:** partir piezas en dos o quitar un lado. **Sección de vista:** corta lo que se ve sin tocar las piezas.
 - **Ordenar:** grupos, ocultar, aislar, lista de piezas, imán a esquinas, centros y caras de otras piezas.
 - **Ver:** vistas (planta, frente, lados, 3D), estilos (sombreado, rayos X, solo aristas), sombras, rejilla y ejes.
+- **Área de trabajo:** cuadrícula de 20 m a 1 km por lado (100 m de base) en *Vista*. Las piezas no salen de ahí, y si el área se reduce, *Traer las piezas al área* rescata las que quedaron afuera. Es del proyecto: en una sala es la misma para todos.
+- **Color:** 32 colores (neutros, materiales, naturaleza y acentos), cualquier otro con el botón **+**, y el color de lo que dibujas.
 - **Unidades:** metros, centímetros, milímetros, pies o pulgadas.
 - **VR:** maqueta sobre pedestal o escala real 1:1, con menú de pestañas en la muñeca. Dentro del visor se puede dibujar, empujar, seleccionar varias piezas, unir, restar, intersecar, cortar, agrupar, ocultar y mover la sección.
 - **Colaborar:** salas con enlace; cada quien ve los cambios, el cursor y la selección de los demás, en PC o en VR.
@@ -18,7 +20,7 @@
 
 ## Menús
 - **Archivo:** nuevo, abrir, guardar proyecto, exportar GLB.
-- **Vista:** vistas, estilo, sombras, rejilla, ejes, sección, piezas ocultas.
+- **Vista:** vistas, estilo, sombras, ejes, tamaño de la cuadrícula y de cada cuadro, sección, piezas ocultas.
 - **Controles:** estilo de navegación con el ratón (Ilustre, SketchUp/Blender, Revit, Maya/Unreal), flechas de la selección, unidades, imán, comportamiento del lápiz sobre una pieza y opciones del visor (mano del menú, giro, velocidad).
 - **Atajos:** lista completa de teclas y controles del visor.
 
@@ -32,7 +34,7 @@ En el celular se dibuja con toques: una esquina, la opuesta y otro más arriba p
 ## Controles en VR (Quest)
 | Control | Acción |
 |---|---|
-| Láser al menú de la muñeca + gatillo | Elegir pestaña (*Crear*, *Editar*, *Ver*, *Ajustes*) y herramienta; *Mover*, *Seleccionar*, *Deshacer* y *Rehacer* siempre están a la mano |
+| Láser al menú de la muñeca + gatillo | Elegir pestaña (*Crear*, *Editar*, *Color*, *Ver*, *Ajustes*) y herramienta; *Mover*, *Seleccionar*, *Deshacer* y *Rehacer* siempre están a la mano |
 | Gatillo | Usar la herramienta (por defecto: agarrar y mover; mueve el grupo completo) |
 | Caja / Cilindro | Gatillo en el piso o encima de una pieza, arrastra la base, suelta, sube la mano y gatillo para crear |
 | Empujar | Gatillo en una cara y jala la mano |
@@ -62,6 +64,7 @@ En el celular se dibuja con toques: una esquina, la opuesta y otro más arriba p
 ## Técnico
 `index.html` + `vendor/trystero.js` (Trystero 0.27.0 empaquetado). three.js 0.160 (OrbitControls, TransformControls, WebXR), three-bvh-csg y fflate desde CDN. Sin servidor ni compilación.
 
+- Área: mensaje `area` con versión, igual que las piezas (gana el más reciente); quien trae una versión anterior de la app lo ignora sin romperse.
 - Modelo: lista plana de piezas (`box`, `cyl`, `prism`, `mesh`) con `id`, posición, giro, color y, si aplica, grupo `g`.
 - Cambios: instantáneas superficiales por gesto; los arreglos (`p`, `pts`) nunca se modifican en sitio.
 - Dibujo: solo se redibuja mientras algo cambia (en VR siempre).
