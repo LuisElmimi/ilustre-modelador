@@ -27,6 +27,8 @@
 
 Escribe medidas en el campo **Medida**, en la unidad elegida (por ejemplo `4x3` y luego `2.7`). Con el lápiz: escribe el largo de cada tramo; `Enter` cierra la forma; `Retroceso` borra el último punto; una altura negativa extruye hacia adentro. `Alt` suelta el imán un momento.
 
+En el celular se dibuja con toques: una esquina, la opuesta y otro más arriba para la altura. Un dedo gira la vista y dos la acercan o desplazan.
+
 ## Controles en VR (Quest)
 | Control | Acción |
 |---|---|

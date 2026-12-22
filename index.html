@@ -15,7 +15,7 @@
    PICTURE: el visor 3D ocupa toda la pantalla; la interfaz flota encima
    COLOUR and TYPE: magenta Ilustre #aa165e como único acento; Mate SC en la marca, Inter en la interfaz
    LAYOUT: barra de herramientas a la izquierda (abajo en móvil), propiedades a la derecha, medidas abajo */
-:root{color-scheme:light dark;--bg:light-dark(#eceae6,#1b1a1c);--panel:light-dark(#ffffffee,#28262aee);--ink:light-dark(#1d1b1e,#efeaf0);--mute:light-dark(#6d6870,#a49ea6);--line:light-dark(#d9d5d8,#3d3a3f);--mag:#aa165e;--magsoft:light-dark(#f6e3ec,#4a1f33)}
+:root{color-scheme:light dark;--bg:light-dark(#eceae6,#1b1a1c);--panel:light-dark(#ffffffee,#28262aee);--ink:light-dark(#1d1b1e,#efeaf0);--mute:light-dark(#6d6870,#a49ea6);--line:light-dark(#d9d5d8,#3d3a3f);--mag:#aa165e;--magtxt:light-dark(#aa165e,#e0508f);--magsoft:light-dark(#f6e3ec,#4a1f33)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0;height:100%;overflow:hidden}
@@ -25,7 +25,7 @@ body{background:var(--bg);color:var(--ink);font:14px/1.4 Inter,system-ui,sans-se
 .top{position:fixed;top:10px;left:10px;right:10px;display:flex;gap:8px;align-items:center;pointer-events:none;flex-wrap:wrap}
 .top>*{pointer-events:auto}
 .brand{display:flex;align-items:center;gap:9px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:6px 12px;backdrop-filter:blur(8px)}
-.brand b{font:22px 'Mate SC',Georgia,serif;color:var(--mag);letter-spacing:.02em;line-height:1}
+.brand b{font:22px 'Mate SC',Georgia,serif;color:var(--magtxt);letter-spacing:.02em;line-height:1}
 .brand span{color:var(--mute);font:12px 'Faculty Glyphic',Arial,sans-serif;letter-spacing:.04em}
 .brand i,.load i{display:grid;place-items:center;background:#fff;border-radius:8px}
 .brand i{width:46px;height:32px}.brand i img{height:27px;width:auto;display:block}
@@ -60,7 +60,7 @@ button,select,input{font:inherit;color:inherit}
 .list{margin-top:12px;border-top:1px solid var(--line);padding-top:10px}
 .list div{padding:5px 8px;border-radius:6px;cursor:pointer;display:flex;justify-content:space-between;gap:8px;font-size:13px}
 .list div:hover{background:var(--magsoft)}
-.list div.on{background:var(--magsoft);color:var(--mag);font-weight:600}
+.list div.on{background:var(--magsoft);color:var(--magtxt);font-weight:600}
 .list small{color:var(--mute);font-variant-numeric:tabular-nums}
 .bar{position:fixed;left:50%;transform:translateX(-50%);bottom:10px;display:flex;gap:8px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:6px 10px;backdrop-filter:blur(8px);max-width:calc(100% - 20px)}
 .bar .msg{color:var(--mute);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -70,14 +70,14 @@ button,select,input{font:inherit;color:inherit}
 .toast{position:fixed;left:50%;top:70px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:8px 14px;border-radius:10px;font-size:13px;opacity:0;transition:opacity .2s;pointer-events:none;max-width:90%}
 .toast.show{opacity:1}
 .load{position:fixed;inset:0;display:grid;place-items:center;background:var(--bg);z-index:9;text-align:center}
-.load b{font:44px 'Mate SC',Georgia,serif;color:var(--mag);display:block;line-height:1.1}
+.load b{font:44px 'Mate SC',Georgia,serif;color:var(--magtxt);display:block;line-height:1.1}
 .load span{font:13px 'Faculty Glyphic',Arial,sans-serif;letter-spacing:.08em;color:var(--mute)}
 .load p{color:var(--mute)}
 #fileIn{display:none}
 .modal{position:fixed;inset:0;background:#0006;display:grid;place-items:center;z-index:8;padding:16px}
 .modal[hidden]{display:none}
 .card{position:relative;width:min(420px,100%);max-height:90vh;overflow:auto;background:light-dark(#fff,#2a282c);border-radius:16px;padding:20px;box-shadow:0 20px 60px #0005}
-.card h2{margin:0 0 12px;font:22px 'Mate SC',serif;color:var(--mag)}
+.card h2{margin:0 0 12px;font:22px 'Mate SC',serif;color:var(--magtxt)}
 .card .x{position:absolute;right:10px;top:10px}
 .card p{margin:0 0 12px;color:var(--mute);font-size:14px}
 .card .f{margin-bottom:12px}
@@ -87,10 +87,10 @@ button,select,input{font:inherit;color:inherit}
 .sec{background:transparent;border:1px solid var(--line);border-radius:10px;min-height:42px;padding:0 14px;cursor:pointer}
 .joinrow{display:flex;gap:8px}.joinrow input{flex:1;text-transform:uppercase;letter-spacing:.15em}
 .or{display:flex;align-items:center;gap:10px;color:var(--mute);font-size:12px;margin:14px 0}.or::before,.or::after{content:'';flex:1;height:1px;background:var(--line)}
-.code{font:600 34px/1 Inter,sans-serif;letter-spacing:.2em;text-align:center;padding:14px;border:1px dashed var(--mag);border-radius:12px;color:var(--mag);margin-bottom:10px}
+.code{font:600 34px/1 Inter,sans-serif;letter-spacing:.2em;text-align:center;padding:14px;border:1px dashed var(--mag);border-radius:12px;color:var(--magtxt);margin-bottom:10px}
 .ppl{list-style:none;padding:0;margin:8px 0 14px}.ppl li{display:flex;align-items:center;gap:8px;padding:6px 0;font-size:14px}
 .ppl i{width:12px;height:12px;border-radius:50%;flex:none}.ppl small{color:var(--mute);margin-left:auto}
-#bCollab.live{background:var(--magsoft);color:var(--mag);font-weight:600}
+#bCollab.live{background:var(--magsoft);color:var(--magtxt);font-weight:600}
 .menu{position:fixed;z-index:7;width:300px;max-width:calc(100vw - 20px);max-height:calc(100vh - 80px);overflow:auto;background:light-dark(#fff,#2a282c);border:1px solid var(--line);border-radius:12px;padding:8px;box-shadow:0 12px 40px #0003}
 .menu[hidden]{display:none}
 .mi{display:flex;width:100%;align-items:center;justify-content:space-between;gap:12px;border:0;background:transparent;border-radius:8px;min-height:38px;padding:0 10px;cursor:pointer;text-align:left}
@@ -120,15 +120,16 @@ button,select,input{font:inherit;color:inherit}
 .card.wide{width:min(560px,100%)}
 .card h4{margin:14px 0 8px;font-size:13px}
 @media (max-width:760px){
- .tools{top:auto;bottom:62px;left:50%;transform:translateX(-50%);flex-direction:row;max-width:calc(100% - 20px);overflow-x:auto}
+ .tools{top:auto;bottom:102px;left:50%;transform:translateX(-50%);flex-direction:row;max-width:calc(100% - 20px);overflow-x:auto}
  .sep{width:1px;height:auto;margin:2px 4px}
- .side{top:auto;bottom:124px;right:10px;left:10px;width:auto;max-height:34%}
+ .side{top:auto;bottom:164px;right:10px;left:10px;width:auto;max-height:34%}
  .side.collapsed{display:none}
  .brand span{display:none}
  .top{gap:6px;top:8px;left:8px;right:8px}
  .brand{padding:4px 9px;gap:6px}.brand b{font-size:19px}.brand i{width:36px;height:28px}.brand i img{height:22px}
  .top .btn{padding:0 8px;font-size:13px}
- .bar .msg{display:none}
+ .bar{flex-wrap:wrap;justify-content:center;row-gap:4px;width:calc(100% - 20px)}
+ .bar .msg{flex:1 0 100%;white-space:normal;text-align:center;font-size:13px;line-height:1.25;max-height:2.5em}
 }
 @media (prefers-reduced-motion:reduce){.toast{transition:none}}
 </style>
@@ -339,11 +340,16 @@ function publish(id, o, keys){
   } else { doc.dead[id] = v; if (net) net.send({ k: 'del', id, v }); }
 }
 function commit(before){
-  const b = before.m, e = { b: {}, a: {} }; let n = 0;
+  const b = before.m, e = { b: {}, a: {} }; let n = 0, bad = 0;
   const ids = new Set(b.keys()); for (const o of doc.objs) ids.add(o.id);
   for (const id of ids){
     if ((remoteAt.get(id) || 0) > before.t) continue;           // lo cambió otra persona mientras tanto
     const ob = b.get(id), oa = find(id);
+    if (oa && (!ob || diffKeys(ob, oa).length) && !validObj(oa)){      // medida imposible: la pieza vuelve a como estaba
+      const i = doc.objs.indexOf(oa); bad++;
+      if (ob){ doc.objs[i] = { ...ob }; touch(); buildObj(doc.objs[i]); } else { doc.objs.splice(i, 1); touch(); removeMesh(id); }
+      continue;
+    }
     let keys = null;
     if (ob && oa){
       keys = diffKeys(ob, oa);
@@ -353,6 +359,7 @@ function commit(before){
     publish(id, oa || null, keys);
   }
   if (n){ undoS.push(e); if (undoS.length > 80) undoS.shift(); redoS = []; }
+  if (bad){ sel = sel.filter(id => find(id)); markSel(); toast('Esa medida no es posible: la pieza quedó como estaba'); }
   save(); refreshUI();
 }
 function removeMesh(id){ const m = meshes.get(id); if (m){ world.remove(m); disposeGrp(m); meshes.delete(id); rev++; wake(); } }
@@ -386,6 +393,8 @@ function find(id){
 }
 function newId(){ let n = nextId; while (find(SID+'-'+n) || doc.dead[SID+'-'+n]) n++; nextId = n+1; return SID+'-'+n; }
 const r4 = v => Math.round(v*1e4)/1e4;
+// «1,250» o «12,000.5» son miles, como los muestra la app; «2,5» es dos y medio
+const numIn = t => { t = String(t).trim(); return parseFloat(/^-?[1-9]\d{0,2}(,\d{3})+(\.\d*)?$/.test(t) ? t.replace(/,/g, '') : t.replace(',', '.')); };
 const fmt = v => (v * uk()).toLocaleString('es-MX', { maximumFractionDigits: UNITS[opt.unit][1] });   // metros → unidad elegida
 const fm = v => fmt(v) + ' ' + opt.unit;
 
@@ -567,7 +576,9 @@ function setTool(t){
   document.querySelectorAll('.tool[data-t]').forEach(b => b.classList.toggle('on', b.dataset.t === t));
   msg(HELP[t]); controls.enabled = true; syncGizmo(); syncCut();
 }
-function msg(t){ $('msg').textContent = t; }
+const TOUCH = matchMedia('(hover: none) and (pointer: coarse)').matches;
+const touchTxt = t => t.replace(/ · (Mayús\+clic suma|flechas: W mover, E girar|H: plano vertical|Enter cierra|Retroceso borra el último)/g, '').replace(/haz clic en/gi, 'toca').replace(/Pasa sobre (.*?) y haz clic/, 'Toca $1 y arrastra').replace(/Clic y arrastra/, 'Toca y arrastra').replace(/Clic en el piso, sobre una pieza o en/, 'Toca el piso, una pieza o').replace(/^Clic selecciona/, 'Toca para seleccionar').replace(/Clic en el piso/, 'Toca el piso').replace(/Mueve el puntero para dar altura/, 'Toca más arriba para dar altura').replace(/Sube el puntero para la altura/, 'Toca más arriba para la altura').replace(/Mueve y toca/, 'Toca').replace(/\bClic\b/g, 'Toca').replace(/\bclic\b/g, 'toca');
+function msg(t){ $('msg').textContent = TOUCH ? touchTxt(t) : t; }
 function cancel(){ if (typeof pen !== 'undefined' && pen) penCancel(); st = null; ghost.visible = false; faceHi.visible = false; cursor.visible = false; guide.visible = false; $('vcb').value = ''; controls.enabled = true; wake(); }
 function toast(t){ if (renderer.xr.isPresenting){ vrNote(t); drawMenu(); }   // en el visor, el aviso sale en el menú de la muñeca
   const el = $('toast'); el.textContent = t; el.classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove('show'), 2200 + t.length * 35); }
@@ -1033,12 +1044,15 @@ function finishShape(){
 }
 
 /* ---------- caja de medidas (VCB) ---------- */
-function nums(s){ return s.trim().split(/\s*[x×;*]\s*|\s+/).filter(Boolean).map(v => parseFloat(v.replace(',', '.')) / uk()).filter(v => isFinite(v)); }   // lo escrito va en la unidad elegida
+const MAXLEN = 10000;   // 10 km: más que eso siempre es un error de dedo o de unidad
+const okLen = (v, pos) => Number.isFinite(v) && Math.abs(v) <= MAXLEN && (!pos || v >= 0.001);
+function nums(s){ return s.trim().split(/\s*[x×;*]\s*|\s+/).filter(Boolean).map(v => numIn(v) / uk()).filter(v => isFinite(v)); }   // lo escrito va en la unidad elegida
 $('vcb').addEventListener('keydown', ev => {
   if (ev.key !== 'Enter') return;
   ev.preventDefault();
   const n = nums(ev.target.value); ev.target.value = '';
   if (!n.length) return;
+  if (!n.every(v => okLen(v))){ toast(`Esa medida es demasiado grande: el máximo es ${fmt(MAXLEN)} ${opt.unit}`); return; }
   if (tool === 'pen' && pen){
     if (pen.stage === 'draw') penAddLength(n[0]);
     else { pen.h = n[0]; penFinish(); ev.target.blur(); }
@@ -1061,6 +1075,7 @@ $('vcb').addEventListener('keydown', ev => {
   }
   if (tool === 'select' && sel.length === 1){
     const o = find(sel[0]), before = snapshot();
+    if (!n.every(v => okLen(v, true))){ toast('Escribe una medida mayor que cero'); return; }
     if (o.kind === 'box' && n.length >= 2){ o.w = r4(n[0]); o.d = r4(n[1]); if (n[2]) o.h = r4(n[2]); }
     else if (o.kind === 'box' || o.kind === 'cyl'){ o.h = r4(n[0]); }
     else return;
@@ -1490,19 +1505,19 @@ function refreshUI(){
 side.addEventListener('change', ev => {
   const t = ev.target;
   if (t.id === 'cutAx'){ cut.ax = t.value; cut.key = ''; refreshUI(); return; }
-  if (t.id === 'cutPos'){ const v = parseFloat(t.value.replace(',', '.')); if (isFinite(v)) cut.pos = r4(v / uk()); syncCut(); return; }
+  if (t.id === 'cutPos'){ const v = numIn(t.value); if (isFinite(v)) cut.pos = r4(v / uk()); syncCut(); return; }
   const k = t.dataset.k; if (!k || sel.length !== 1) return;
   const o = find(sel[0]), before = snapshot();
   if (k === 'name'){ o.name = t.value.slice(0, 60) || o.name; }
   else {
-    const v = parseFloat(t.value.replace(',', '.')); if (!isFinite(v)) { refreshUI(); return; }
+    const v = numIn(t.value); if (!isFinite(v)) { refreshUI(); return; }
     if (k === 'ry') o.ry = r4(v*Math.PI/180);
-    else if (['w','h','d','r'].includes(k)) o[k] = r4(Math.max(v / uk(), 0.005));
+    else if (!okLen(v / uk(), 'wdhr'.includes(k))){ toast(`Escribe una medida ${'wdhr'.includes(k) ? 'mayor que cero y ' : ''}de hasta ${fmt(MAXLEN)} ${opt.unit}`); refreshUI(); return; }
     else o[k] = r4(v / uk());
   }
   buildObj(o); markSel(); commit(before);
 });
-side.addEventListener('input', ev => { if (ev.target.id === 'cutPos'){ const v = parseFloat(ev.target.value.replace(',', '.')); if (isFinite(v)){ cut.pos = r4(v / uk()); syncCut(); } } });
+side.addEventListener('input', ev => { if (ev.target.id === 'cutPos'){ const v = numIn(ev.target.value); if (isFinite(v)){ cut.pos = r4(v / uk()); syncCut(); } } });
 side.addEventListener('toggle', ev => { if (ev.target.id === 'cutBox'){ cut.open = ev.target.open; syncCut(); } }, true);
 side.addEventListener('pointerover', ev => { const c = ev.target.closest('[data-cut]'); if (c) syncCut(c.dataset.cut); });
 side.addEventListener('pointerout', ev => { if (ev.target.closest('[data-cut]')) syncCut(); });
