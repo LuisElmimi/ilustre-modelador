@@ -648,24 +648,27 @@ function featureEdges(g){
   const P = g.getAttribute('position').array, nT = P.length/9, cos = Math.cos(25*Math.PI/180);
   const N = [], key = (i) => `${Math.round(P[i]*1e3)},${Math.round(P[i+1]*1e3)},${Math.round(P[i+2]*1e3)}`;
   const V = i => new THREE.Vector3(P[i], P[i+1], P[i+2]);
-  for (let t = 0; t < nT; t++){ const a = V(t*9), b = V(t*9+3), c = V(t*9+6); N.push(b.clone().sub(a).cross(c.clone().sub(a)).normalize()); }
+  // un triángulo de menos de medio milímetro de alto no dice hacia dónde mira: no cuenta (si no, aparecen líneas donde no hay esquina)
+  for (let t = 0; t < nT; t++){ const a = V(t*9), b = V(t*9+3), c = V(t*9+6), L = Math.max(a.distanceTo(b), b.distanceTo(c), c.distanceTo(a)), n = b.clone().sub(a).cross(c.clone().sub(a)); N.push(n.length() < 5e-4 * L ? null : n.normalize()); }
   const map = new Map();
-  for (let t = 0; t < nT; t++) for (let k = 0; k < 3; k++){
+  for (let t = 0; t < nT; t++) if (N[t]) for (let k = 0; k < 3; k++){
     const i = t*9+k*3, j = t*9+((k+1)%3)*3, ka = key(i), kb = key(j); if (ka === kb) continue;
     const id = ka < kb ? ka+'|'+kb : kb+'|'+ka; if (!map.has(id)) map.set(id, { i, j, t: [] }); map.get(id).t.push(t);
   }
-  const out = [], seg = new THREE.Line3(), q = new THREE.Vector3();
+  const out = [];
   for (const e of map.values()){
-    let draw = false;
-    if (e.t.length >= 2) draw = N[e.t[0]].dot(N[e.t[1]]) < cos;
-    else {
-      const m = V(e.i).add(V(e.j)).multiplyScalar(0.5), n0 = N[e.t[0]];
-      for (let t = 0; t < nT && !draw; t++){
-        if (N[t].dot(n0) >= cos) continue;
-        for (let k = 0; k < 3; k++){ seg.set(V(t*9+k*3), V(t*9+((k+1)%3)*3)); seg.closestPointToPoint(m, true, q); if (q.distanceTo(m) < 1e-3){ draw = true; break; } }
+    if (e.t.length >= 2){ if (N[e.t[0]].dot(N[e.t[1]]) < cos) out.push(P[e.i], P[e.i+1], P[e.i+2], P[e.j], P[e.j+1], P[e.j+2]); continue; }
+    // sin pareja exacta (el vecino trae la arista partida): se dibuja solo el tramo que comparte con una cara que mira hacia otro lado
+    const A = V(e.i), u = V(e.j).sub(A), L = u.length(), n0 = N[e.t[0]], on = []; u.divideScalar(L);
+    for (let t = 0; t < nT; t++){
+      if (!N[t] || N[t].dot(n0) >= cos) continue;
+      for (let k = 0; k < 3; k++){
+        const C = V(t*9+k*3).sub(A), D = V(t*9+((k+1)%3)*3).sub(A), c = C.dot(u), d = D.dot(u), lo = Math.max(0, Math.min(c, d)), hi = Math.min(L, Math.max(c, d)); if (hi - lo < Math.min(1e-3, L / 2)) continue;
+        if ([lo, hi].every(x => C.clone().lerp(D, (x - c) / (d - c)).addScaledVector(u, -x).length() < 1.5e-3)) on.push([lo, hi]);
       }
     }
-    if (draw) out.push(P[e.i], P[e.i+1], P[e.i+2], P[e.j], P[e.j+1], P[e.j+2]);
+    on.sort((x, y) => x[0] - y[0]);
+    for (let i = 0; i < on.length; i++){ let [lo, hi] = on[i]; while (i + 1 < on.length && on[i+1][0] <= hi + 2e-3) hi = Math.max(hi, on[++i][1]); out.push(A.x + u.x*lo, A.y + u.y*lo, A.z + u.z*lo, A.x + u.x*hi, A.y + u.y*hi, A.z + u.z*hi); }
   }
   const eg = new THREE.BufferGeometry(); eg.setAttribute('position', new THREE.Float32BufferAttribute(out, 3)); return eg;
 }
